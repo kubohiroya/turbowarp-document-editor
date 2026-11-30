@@ -2,6 +2,24 @@
 interface Bounds {x: number; y: number; width: number; height: number;}
 interface Gesture {id: number; target: HTMLElement; edge: string | null; x: number; y: number; rect: Bounds;}
 interface WindowControls {dialog: HTMLDialogElement; titlebar: HTMLElement; maximizeButton: HTMLButtonElement; maximizeLabel: string; restoreLabel: string;}
+const SVG_NS = "http://www.w3.org/2000/svg";
+const ICON_PATHS = {
+  close: "M4.5 4.5l7 7M11.5 4.5l-7 7",
+  maximize: "M3.5 3.5h9v9h-9z",
+  restore: "M5.5 5.5h7v7h-7zM3.5 10.5v-7h7",
+} as const;
+/** Stroke icons for the header buttons, drawn in the header text colour (no visible text). */
+export function windowIcon(doc: Document, name: keyof typeof ICON_PATHS) {
+  const svg = doc.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.dataset.icon = name;
+  const path = doc.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", ICON_PATHS[name]);
+  svg.append(path);
+  return svg;
+}
 // Keep window geometry independent of document editing and owner transactions.
 export function attachDialogWindow({dialog, titlebar, maximizeButton, maximizeLabel, restoreLabel}: WindowControls) {
   const doc = dialog.ownerDocument, win = doc.defaultView!;
@@ -76,7 +94,7 @@ export function attachDialogWindow({dialog, titlebar, maximizeButton, maximizeLa
     maximizeButton.setAttribute("aria-label", label);
     maximizeButton.setAttribute("aria-pressed", String(Boolean(restoreBounds)));
     maximizeButton.title = label;
-    maximizeButton.textContent = restoreBounds ? "❐" : "⛶";
+    maximizeButton.replaceChildren(windowIcon(doc, restoreBounds ? "restore" : "maximize"));
     dialog.classList.toggle("twpe-yaml-maximized", Boolean(restoreBounds));
   }
   function toggle() {

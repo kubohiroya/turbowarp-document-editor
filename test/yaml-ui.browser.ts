@@ -360,10 +360,10 @@ async function selectConversion(page: Page) {
     .click();
 }
 const confirmation = (page: Page) =>
-  page.getByRole("dialog", { name: /形式に変換しますか？$/u });
+  page.getByRole("dialog", { name: "確認", exact: true });
 async function confirmConversion(page: Page) {
   await confirmation(page)
-    .getByRole("button", { name: "OK", exact: true })
+    .getByRole("button", { name: "変換する", exact: true })
     .click();
 }
 async function saveConversion(page: Page) {
@@ -376,12 +376,19 @@ test("the chooser has accessible X and bottom-right Cancel/Save, with no legacy 
   const page = await browser.newPage();
   await readyPage(page);
   await open(page);
-  assert.equal(
-    await dialog(page)
-      .getByRole("button", { name: "閉じる", exact: true })
-      .textContent(),
-    "×",
-  );
+  const closeControl = dialog(page).getByRole("button", { name: "閉じる", exact: true });
+  assert.equal(await closeControl.textContent(), "");
+  assert.equal(await closeControl.locator('svg[data-icon="close"]').count(), 1);
+  // The × sits at the right end of the header band, which uses the GUI modal header colour.
+  const header = dialog(page).locator(".twpe-yaml-titlebar");
+  assert.equal(await closeControl.evaluate((node) => node.closest("header")?.className), "twpe-yaml-titlebar");
+  assert.equal(await closeControl.evaluate((node) => getComputedStyle(node).borderRadius), "50%");
+  assert.equal(await header.evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(133, 92, 214)");
+  const frame = await dialog(page).evaluate((node) => {
+    const style = getComputedStyle(node);
+    return [style.borderTopWidth, style.borderTopLeftRadius];
+  });
+  assert.deepEqual(frame, ["4px", "8px"]);
   assert.equal(
     await dialog(page)
       .locator(".twpe-yaml-footer")
@@ -389,6 +396,11 @@ test("the chooser has accessible X and bottom-right Cancel/Save, with no legacy 
       .allTextContents()
       .then((labels: any) => labels.join(",")),
     "キャンセル,表示されている形式に変換して検証・保存",
+  );
+  assert.deepEqual(
+    await dialog(page).locator(".twpe-yaml-footer button").evaluateAll((nodes) =>
+      nodes.map((node) => (node as HTMLElement).dataset.dialogAction)),
+    ["cancel", "confirm"],
   );
   assert.equal(
     await dialog(page)
@@ -1095,10 +1107,13 @@ test("script data tabs mark the saved format without a separate note", async () 
         const title = bounds(".twpe-yaml-titlebar"), tabs = bounds(".twpe-yaml-tab-toolbar");
         const chooser = bounds(".twpe-yaml-document-selection"), footer = bounds(".twpe-yaml-footer");
         const panel = bounds('[role="tabpanel"]');
-        return {titleToTabs: tabs.top - title.bottom, chooserAtLeft: chooser.left === footer.left,
+        // The footer now carries the body padding itself, so the chooser starts at its content edge.
+        const footerInset = parseFloat(getComputedStyle(dialog.querySelector(".twpe-yaml-footer")!).paddingLeft);
+        return {titleToTabs: tabs.top - title.bottom, chooserAtLeft: Math.abs(chooser.left - footer.left - footerInset) < 1,
           chooserBelowPanel: chooser.top >= panel.bottom};
       });
-      assert(positions.titleToTabs >= 0 && positions.titleToTabs <= 4);
+      // The tabs follow the header band with only the body padding between them.
+      assert(positions.titleToTabs >= 0 && positions.titleToTabs <= 16);
       assert(positions.chooserAtLeft && positions.chooserBelowPanel);
       const savedTab = current.getByRole("tab", {name: "YAMLテキスト", exact: true});
       assert.equal(await savedTab.locator(".twpe-yaml-saved-format[aria-hidden=true]").count(), 1);
@@ -1204,6 +1219,12 @@ test("English script data labels retain the same tab-local actions", async () =>
     await current.getByRole("tab", {name: "YAML blocks", exact: true}).click();
     assert.equal(await current.getByText("You can convert to the format shown in this tab and save it.", {exact: true}).isVisible(), true);
     assert.equal(await current.locator(".twpe-yaml-external-edit").isHidden(), true);
+    await current.getByRole("button", {name: "Convert, validate and save the displayed format", exact: true}).click();
+    const confirm = page.getByRole("dialog", {name: "Confirm", exact: true});
+    await confirm.waitFor();
+    assert.deepEqual(await confirm.locator(".twpe-yaml-footer button:not([hidden])").allTextContents(), ["Cancel", "Convert"]);
+    assert.equal(await confirm.getByRole("button", {name: "Close", exact: true}).isVisible(), true);
+    await confirm.getByRole("button", {name: "Cancel", exact: true}).click();
     await current.getByRole("button", {name: "Cancel", exact: true}).click();
   } finally {await page.close();}
 });
@@ -1263,8 +1284,22 @@ test("three accessible tabs mark the saved format, select by keyboard and confir
     ),
     0,
   );
+  assert.match(await confirmation(page).getAttribute("aria-describedby").then((id) =>
+    page.locator(`[id="${id}"]`).textContent()) || "", /形式に変換しますか？$/u);
+  assert.deepEqual(
+    await confirmation(page).locator(".twpe-yaml-footer button:not([hidden])").evaluateAll((nodes) =>
+      nodes.map((node) => [node.textContent, (node as HTMLElement).dataset.dialogAction])),
+    [["キャンセル", "cancel"], ["変換する", "confirm"]],
+  );
   await confirmation(page)
-    .getByRole("button", { name: "Cancel", exact: true })
+    .getByRole("button", { name: "閉じる", exact: true })
+    .click();
+  assert.equal(await confirmation(page).isVisible(), false);
+  assert.equal(await dialog(page).isVisible(), true);
+  await footerSave(page).click();
+  await confirmation(page).waitFor();
+  await confirmation(page)
+    .getByRole("button", { name: "キャンセル", exact: true })
     .click();
   assert.equal(await dialog(page).isVisible(), true);
   assert.equal(
