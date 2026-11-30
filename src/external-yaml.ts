@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 import {createSourceDocumentRegistry} from '@kubohiroya/turbowarp-document-data/composition';
 import {mountYamlEditor} from './client.ts';
+import {windowIcon} from './dialog-window.ts';
 import type {DocumentPanelRequest, HostObject} from './types.ts';
 
+let nextNotice = 0;
 type FileRevision = {source: string; revision: string};
 type OpenedFile = FileRevision & {id: string; name: string};
 
@@ -22,17 +24,32 @@ export function createExternalYamlMenuAction({vm, port, locale, openPanel, docum
     const japanese = /^ja(?:-|$)/i.test(locale);
     const panels = new Map<string, DocumentPanelRequest>();
     const showError = (message: string) => {
+        // The notice has nothing to decide, so the round × in the header band (and Esc) is its only
+        // control, as in every other dialog; there is no footer button that only closes it.
         const dialog = doc.createElement('dialog');
         dialog.className = 'twpe-yaml-dialog twpe-yaml-confirmation';
         dialog.setAttribute('role', 'alertdialog');
-        dialog.setAttribute('aria-label', japanese ? '外部YAMLファイル' : 'External YAML file');
+        const heading = doc.createElement('h2');
+        heading.id = `twpe-external-yaml-error-${++nextNotice}`;
+        heading.textContent = japanese ? '外部YAMLファイル' : 'External YAML file';
+        dialog.setAttribute('aria-labelledby', heading.id);
+        const close = doc.createElement('button');
+        close.type = 'button';
+        close.className = 'twpe-yaml-close';
+        close.setAttribute('aria-label', japanese ? '閉じる' : 'Close');
+        close.title = close.getAttribute('aria-label')!;
+        close.append(windowIcon(doc, 'close'));
+        close.onclick = () => dialog.close();
+        const actions = doc.createElement('div');
+        actions.className = 'twpe-yaml-window-actions';
+        actions.append(close);
+        const header = doc.createElement('header');
+        header.className = 'twpe-yaml-titlebar';
+        header.append(heading, actions);
         const detail = doc.createElement('p');
+        detail.className = 'twpe-yaml-confirmation-message';
         detail.textContent = message;
-        const dismiss = doc.createElement('button');
-        dismiss.type = 'button';
-        dismiss.textContent = 'OK';
-        dismiss.onclick = () => dialog.close();
-        dialog.append(detail, dismiss);
+        dialog.append(header, detail);
         dialog.addEventListener('close', () => dialog.remove(), {once: true});
         doc.body.append(dialog);
         dialog.showModal();

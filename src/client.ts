@@ -5,7 +5,7 @@ import { renderBlockPreview } from "./block-preview.ts";
 import { focusDocumentReference } from "./focus-document.ts";
 import { attachEmbeddedYamlHat } from "./hat-entry.ts";
 import { getYamlEditorProviders } from "./provider-bootstrap.ts";
-import { attachDialogWindow } from "./dialog-window.ts";
+import { attachDialogWindow, windowIcon as dialogIcon } from "./dialog-window.ts";
 import { documentKey, isYaml, normalizeYamlLineEndings, readSearchableYamlDocuments,
   replaceYamlSourceRange, selectYamlPreviewRange } from "./yaml-preview-location.ts";
 
@@ -24,6 +24,8 @@ const messages = {
     maximize: "全画面化",
     restore: "元のサイズに戻す",
     cancel: "キャンセル",
+    confirmTitle: "確認",
+    convertConfirm: "変換する",
     confirmClose: "変更を保存して文書を閉じますか？",
     discard: "破棄して閉じる",
     saveAndClose: "保存して閉じる",
@@ -94,6 +96,8 @@ const messages = {
     maximize: "Maximize",
     restore: "Restore window",
     cancel: "Cancel",
+    confirmTitle: "Confirm",
+    convertConfirm: "Convert",
     confirmClose: "Save changes before closing this document?",
     discard: "Discard changes",
     saveAndClose: "Save and close",
@@ -191,11 +195,12 @@ export function mountYamlEditor({
   heading.id = id("twpe-yaml-title");
   heading.textContent = text.title;
   dialog.setAttribute("aria-labelledby", heading.id);
-  const closeButton = button("×");
+  const closeButton = button("");
   closeButton.className = "twpe-yaml-close";
+  closeButton.append(dialogIcon(doc, "close"));
   closeButton.setAttribute("aria-label", text.close);
   closeButton.title = text.close;
-  const maximizeButton = button("⛶");
+  const maximizeButton = button("");
   maximizeButton.className = "twpe-yaml-maximize";
   const windowActions = doc.createElement("div");
   windowActions.className = "twpe-yaml-window-actions";
@@ -315,6 +320,8 @@ export function mountYamlEditor({
   footerActions.className = "twpe-yaml-footer-actions";
   const cancelButton = button(text.cancel),
     saveButton = button(text.save);
+  cancelButton.dataset.dialogAction = "cancel";
+  saveButton.dataset.dialogAction = "confirm";
   saveButton.className = "twpe-yaml-save";
   footerActions.append(cancelButton, saveButton);
   footer.append(selectionRow, footerActions);
@@ -335,18 +342,40 @@ export function mountYamlEditor({
   });
   const confirmation = doc.createElement("dialog");
   confirmation.className = "twpe-yaml-dialog twpe-yaml-confirmation";
+  // Same frame as the main dialog: header band with the title and the round × (which cancels),
+  // the question in the body, and Cancel on the left of the primary action at the foot.
+  const confirmationHeading = doc.createElement("h2");
+  confirmationHeading.id = id("twpe-yaml-confirmation-title");
+  confirmationHeading.textContent = text.confirmTitle;
+  const confirmationClose = button("");
+  confirmationClose.className = "twpe-yaml-close";
+  confirmationClose.setAttribute("aria-label", text.close);
+  confirmationClose.title = text.close;
+  confirmationClose.append(dialogIcon(doc, "close"));
+  const confirmationTitlebar = doc.createElement("header");
+  confirmationTitlebar.className = "twpe-yaml-titlebar";
+  const confirmationWindowActions = doc.createElement("div");
+  confirmationWindowActions.className = "twpe-yaml-window-actions";
+  confirmationWindowActions.append(confirmationClose);
+  confirmationTitlebar.append(confirmationHeading, confirmationWindowActions);
   const confirmationMessage = paragraph();
-  confirmationMessage.id = id("twpe-yaml-confirmation-title");
-  confirmation.setAttribute("aria-labelledby", confirmationMessage.id);
+  confirmationMessage.id = id("twpe-yaml-confirmation-message");
+  confirmationMessage.className = "twpe-yaml-confirmation-message";
+  confirmation.setAttribute("aria-labelledby", confirmationHeading.id);
+  confirmation.setAttribute("aria-describedby", confirmationMessage.id);
   const confirmationFooter = doc.createElement("div");
   confirmationFooter.className = "twpe-yaml-footer";
-  const confirmationCancel = button("Cancel"),
-    confirmationOK = button("OK");
+  const confirmationCancel = button(text.cancel),
+    confirmationOK = button(text.convertConfirm);
+  confirmationCancel.dataset.dialogAction = "cancel";
+  confirmationOK.dataset.dialogAction = "confirm";
+  confirmationOK.className = "twpe-yaml-primary";
   confirmationFooter.append(confirmationCancel, confirmationOK);
-  confirmation.append(confirmationMessage, confirmationFooter);
+  confirmation.append(confirmationTitlebar, confirmationMessage, confirmationFooter);
   (docked?.element || doc.body).append(dialog);
   doc.body.append(confirmation);
   const confirmationDiscard = button(text.discard);
+  confirmationDiscard.dataset.dialogAction = "delete";
   confirmationDiscard.hidden = true;
   confirmationFooter.insertBefore(confirmationDiscard, confirmationOK);
   let closing = false;
@@ -1197,6 +1226,7 @@ export function mountYamlEditor({
     saveButton.focus();
   }
   confirmationCancel.addEventListener("click", dismissConfirmation);
+  confirmationClose.addEventListener("click", dismissConfirmation);
   confirmationDiscard.addEventListener("click", cancelWork);
   confirmation.addEventListener("cancel", (event) => {
     event.preventDefault();
@@ -1347,7 +1377,7 @@ export function mountYamlEditor({
         return;
       }
       confirmRequested = { epoch, target: selectedRepresentation };
-      confirmationOK.textContent = "OK";
+      confirmationOK.textContent = text.convertConfirm;
       confirmationOK.disabled = false;
       confirmationDiscard.hidden = true;
       confirmationMessage.textContent = text.confirmConversion(
