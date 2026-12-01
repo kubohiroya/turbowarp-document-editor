@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-document-editor",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Reusable document-source dialog, block previews and external editing for TurboWarp GUI hosts.",
   "type": "module",
   "license": "MPL-2.0",
