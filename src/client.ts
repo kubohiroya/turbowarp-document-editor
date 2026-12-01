@@ -345,7 +345,7 @@ export function mountYamlEditor({
   const projectConversionButton = button("");
   projectConversionButton.setAttribute("role", "menuitem");
   scopeMenu.append(projectConversionButton);
-  saveGroup.append(saveButton, conversionScope, scopeMenu);
+  saveGroup.append(saveButton);
   footerActions.append(cancelButton, saveGroup);
   footer.append(selectionRow, footerActions);
   panel.append(
@@ -786,7 +786,13 @@ export function mountYamlEditor({
     const batch = projectConversion(listed, entry);
     conversionScope.hidden = !batch;
     conversionScope.disabled = saveButton.disabled || confirmation.open;
-    if (batch) projectConversionButton.textContent = text.convertProject(batch.count);
+    if (batch) {
+      projectConversionButton.textContent = text.convertProject(batch.count);
+      if (conversionScope.parentElement !== saveGroup) saveGroup.append(conversionScope, scopeMenu);
+    } else {
+      conversionScope.remove();
+      scopeMenu.remove();
+    }
     if (!batch || conversionScope.disabled) closeScopeMenu();
     tablist.replaceChildren(
       ...[...representationOptions].map(([kind, item], index) => {
