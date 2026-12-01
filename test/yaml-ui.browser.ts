@@ -31,7 +31,8 @@ const vm={editingTarget:{id:'stage',blocks:{getBlock:id=>{const b=blocks.find(b=
 const blockly={FieldImage,Extensions:{register(name,callback){(state.shapeRegistrations??=[]).push(name);state.shapeCallback=callback}},getMainWorkspace:()=>workspace};
 window.Scratch={vm,gui:{getBlockly:()=>new URLSearchParams(location.search).has('late')?new Promise(resolve=>{state.resolveBlocks=()=>resolve(blockly)}):Promise.resolve(blockly)}};
 const registry=getProviderRegistry(vm);const openDocument=(providerId,documentId)=>{const documentKey=providerId+':'+documentId;let disposed=false;const candidates=new WeakMap();return{inspect(){if(state.conflictAt==='inspect')return{available:false,code:'PROJECT_CONFLICT',reason:'The project changed while this document was open.'};return{available:!disposed&&state.available,reason:state.unavailableReason||'This test document is unavailable.'}},capture(){if(disposed)throw new Error('Document disposed');return Object.freeze({source:state.docs[documentKey],sourceName:'settings.yml',generation:state.generation})},...(state.noPreview?{}:{async previewRepresentation(snapshot,request){(state.previewCalls??=[]).push(request.kind);if(state.recordPreviewPaint){const loading=[...document.querySelectorAll('.twpe-yaml-dialog [role=status]')].find(node=>node.textContent==='プレビューを表示しています…');(state.previewObservations??=[]).push({kind:request.kind,frame:state.previewPaintFrame||0,selected:document.querySelector('[role=tab][aria-selected=true]')?.dataset.kind,loading:!!loading&&!loading.hidden&&loading.getClientRects().length>0,saveDisabled:document.querySelector('.twpe-yaml-save').disabled})}if(state.delayPreviewKind===request.kind)await new Promise(resolve=>(state.previewResolvers??={})[request.kind]=resolve);if(state.failPreviewKind===request.kind)throw Error('Preview unavailable');return{kind:request.kind,source:state.previewSource||state.docs[documentKey],blocks:{preview:{opcode:'fixture_preview',topLevel:true,parent:null,next:null,inputs:{},fields:{}}},rootIds:['preview'],blockDefinitions:[]}}}),async prepare(snapshot,source){state.calls.push('prepare:'+documentKey);if(state.conflictAt==='prepare')throw Object.assign(new Error('The project changed while this document was open.'),{code:'PROJECT_CONFLICT'});if(state.delayPrepare)await new Promise(resolve=>state.resolvePrepare=resolve);if(source==='bad yaml')throw new Error('Invalid YAML at line 1');if(snapshot.generation!==state.generation)throw new Error('Project changed');return{source}},async commit(snapshot,prepared){state.commitStarted=true;if(state.conflictAt==='commit')throw Object.assign(new Error('The project changed while this document was open.'),{code:'PROJECT_CONFLICT'});if(state.delayCommit)await new Promise(resolve=>state.resolveCommit=resolve);vm.stopAll();state.calls.push('commit:'+documentKey);if(state.pendingOwnerMetadata){state.ownerMetadata=structuredClone(state.pendingOwnerMetadata);delete state.pendingOwnerMetadata;}state.docs[documentKey]=prepared.source;return{source:prepared.source}},async prepareRepresentation(snapshot,request){state.lastRepresentationRequest=request;state.calls.push('prepare-representation:'+documentKey);if(state.delayRepresentationPrepare)await new Promise(resolve=>state.resolveRepresentationPrepare=resolve);if(state.failRepresentationPrepare)throw Error('Invalid block structure');if(snapshot.generation!==state.generation)throw new Error('Project changed');const candidate=Object.freeze({summary:'YAML block view: '+request.direction});candidates.set(candidate,{snapshot,request});return candidate},async commitRepresentation(snapshot,candidate){const owned=candidates.get(candidate);if(!owned||owned.snapshot!==snapshot||snapshot.generation!==state.generation)throw new Error('Project changed before conversion');if(state.failRepresentation){candidates.delete(candidate);state.calls.push('failed-representation:'+documentKey);throw Object.assign(Error('Load failed and rolled back'),{rollbackSucceeded:state.rollbackSucceeded===true});}state.commitDialogOpen=document.querySelector('.twpe-yaml-dialog').open;if(state.requireSecurity)await new Promise(resolve=>{const button=document.createElement('button');button.textContent='Approve fixture extension';button.id='fixture-security-approval';button.onclick=()=>{button.remove();resolve()};document.body.append(button)});if(state.failAfterSecurity)throw Error('Extension approval failed');if(state.transientAvailability){state.available=false;window.ui.refresh();state.statusDuringCommit=document.querySelector('.twpe-yaml-dialog [role=status]').textContent;state.available=true;}state.calls.push('commit-representation:'+documentKey);if(owned.request.direction==='from-source'&&owned.request.kind===state.activeKind&&state.blocksSource!==undefined)state.docs[documentKey]=state.blocksSource;state.activeKind=owned.request.direction==='from-source'?owned.request.kind:'source';if(state.moveTargetOnCommit)vm.editingTarget=vm.runtime.targets.find(t=>t.id==='sprite');state.generation++;emit(listeners,'RUNTIME_DISPOSED');emit(listeners,'PROJECT_LOADED');return{source:state.docs[documentKey]}},dispose(){disposed=true}}};
-state.unregisterNotes=registry.register({id:'notes',hatOpcodes:['notes_embeddedYaml'],list:()=>[{documentId:'one',filename:'settings.yml',format:'yaml',docsURL:'https://example.test/dsl/notes',activeRepresentation:state.activeKind||'source',representations:state.withoutRepresentations?[]:[{kind:'yaml-blocks',label:'YAMLブロック',fromSource:true,toSource:true,fromRepresentations:state.allowCross?['yaml-blocks','schema-blocks']:['yaml-blocks']},{kind:'schema-blocks',label:'Owner schema label',fromSource:!state.crossOnly,toSource:true,fromRepresentations:state.allowCross?['schema-blocks','yaml-blocks']:['schema-blocks']}],schema:{id:state.schemaId||'urn:test:notes-schema',schema:{type:'object',properties:{theme:{type:'string'}}}}},{documentId:'two',filename:'settings.yml',format:'yaml'}],open:id=>{if(state.refuseOpen)throw new Error(state.refuseOpen);return openDocument('notes',id)}});
+const batchCapability={kind:'schema-blocks:project',label:'Project script blocks',fromSource:true,toSource:false};
+state.unregisterNotes=registry.register({id:'notes',hatOpcodes:['notes_embeddedYaml'],list:()=>[{documentId:'one',filename:'settings.yml',format:'yaml',docsURL:'https://example.test/dsl/notes',activeRepresentation:state.activeKind||'source',representations:state.withoutRepresentations?[]:[{kind:'yaml-blocks',label:'YAMLブロック',fromSource:true,toSource:true,fromRepresentations:state.allowCross?['yaml-blocks','schema-blocks']:['yaml-blocks']},{kind:'schema-blocks',label:'Owner schema label',fromSource:!state.crossOnly,toSource:true,fromRepresentations:state.allowCross?['schema-blocks','yaml-blocks']:['schema-blocks']},...(state.batchAvailable?[batchCapability]:[])],schema:{id:state.schemaId||'urn:test:notes-schema',schema:{type:'object',properties:{theme:{type:'string'}}}}},{documentId:'two',filename:'settings.yml',format:'yaml',...(state.batchAvailable?{representations:[batchCapability]}:{})}],open:id=>{if(state.refuseOpen)throw new Error(state.refuseOpen);return openDocument('notes',id)}});
 registry.register({id:'preferences',hatOpcodes:['preferences_embeddedYaml'],list:()=>[{documentId:'one',filename:'settings.yml',format:'json'}],open:id=>openDocument('preferences',id)});
 let nextId=0;
 const fetcher=async(route,options)=>{state.calls.push({route,method:options.method||'GET',headers:options.headers,...(options.body?{body:JSON.parse(options.body)}:{})});const json=value=>new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}});if(route.endsWith('/config'))return json({available:true,token:'fixture-token',maxSourceBytes:4194304});if(options.method==='POST'&&state.launchFailure)return new Response(JSON.stringify({error:'VSCode could not be started. Your working YAML file was retained.',code:'EDITOR_LAUNCH_FAILED'}),{status:503,headers:{'Content-Type':'application/json'}});if(options.method==='POST'&&!route.endsWith('/sessions')){const id=route.split('/').at(-1);if(state.failReopen)throw Error('VSCode launch failed');return json({id,opened:true})}if(options.method==='POST'){const id='session-'+(++nextId);state.sessions[id]={source:JSON.parse(options.body).source,closed:false};if(state.delayPost)return new Promise(resolve=>state.resolvePost=()=>resolve(json({id,revision:1,opened:true})));return json({id,revision:1,opened:true})}const id=route.split('/').at(-1);if(options.method==='DELETE'){state.sessions[id].closed=true;return json({closed:true})}if(state.delayed)return new Promise(resolve=>state.resolveSaved=()=>resolve(json({id,revision:2,source:state.sessions[id].source})));return json({id,revision:2,source:state.sessions[id].source})};
@@ -1838,5 +1839,53 @@ test("an owner PROJECT_CONFLICT while the dialog is open shows a warning, keeps 
     assert.equal(await page.evaluate(() => JSON.stringify(window.fixture.docs)), original, conflictAt);
     await assertNoDownload(page);
     await page.close();
+  }
+});
+
+test("the conversion split button keeps the primary action local and confirms the count for project conversion", async () => {
+  for (const batch of [false, true]) {
+    const page = await browser.newPage({viewport: {width: 390, height: 900}});
+    try {
+      await readyPage(page);
+      await page.evaluate(() => { window.fixture.batchAvailable = true; });
+      await open(page);
+      const root = dialog(page);
+      assert.equal(await root.getByRole("tab").count(), 3);
+      await root.getByRole("tab", {name: "台本ブロック", exact: true}).click();
+      const scope = root.getByRole("button", {name: "変換する範囲を選択"});
+      await scope.waitFor();
+      await page.waitForFunction(() => !(document.querySelector(".twpe-yaml-conversion-scope") as HTMLButtonElement).disabled);
+      const primary = footerSave(page);
+      const [primaryBox, scopeBox] = await Promise.all([primary.boundingBox(), scope.boundingBox()]);
+      assert.ok(primaryBox && scopeBox && scopeBox.x > primaryBox.x);
+      await scope.focus();
+      await page.keyboard.press("ArrowDown");
+      const project = root.getByRole("menuitem", {name: "このプロジェクト内の2個のYAMLファイルをまとめて変換"});
+      await project.waitFor();
+      assert.equal(await scope.getAttribute("aria-expanded"), "true");
+      await page.keyboard.press("Escape");
+      assert.equal(await project.isVisible(), false);
+      assert.equal(await root.isVisible(), true);
+      assert.equal(await scope.getAttribute("aria-expanded"), "false");
+      if (batch) {
+        await scope.click();
+        await project.click();
+        await confirmation(page).getByText("このプロジェクト内の2個のYAMLファイルを台本ブロック形式に変換しますか？").waitFor();
+      } else {
+        await primary.click();
+        await confirmation(page).getByText("台本ブロック形式に変換しますか？", {exact: true}).waitFor();
+      }
+      await confirmation(page).getByRole("button", {name: "変換する", exact: true}).click();
+      await closed(page);
+      assert.deepEqual(await page.evaluate(() => window.fixture.lastRepresentationRequest), {
+        kind: batch ? "schema-blocks:project" : "schema-blocks",
+        direction: "from-source",
+      });
+      assert.equal(await page.evaluate(() => window.fixture.calls.filter((call: unknown) =>
+        typeof call === "string" && call.startsWith("commit-representation:"),
+      ).length), 1);
+    } finally {
+      await page.close();
+    }
   }
 });
