@@ -107,6 +107,13 @@
 .twpe-yaml-dialog[data-twpe-document-pane] .twpe-yaml-titlebar { cursor: default; touch-action: auto; }
 .twpe-yaml-dialog[data-twpe-document-pane] .twpe-yaml-maximize { display: none; }
 .twpe-yaml-confirmation [hidden] { display: none; }
+
+.twpe-yaml-save-group { position: relative; display: inline-flex; min-width: 0; }
+.twpe-yaml-save-group:has(.twpe-yaml-conversion-scope:not([hidden])) .twpe-yaml-save { border-start-end-radius: 0; border-end-end-radius: 0; }
+.twpe-yaml-dialog .twpe-yaml-conversion-scope { flex: 0 0 auto; border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; background: var(--looks-secondary, #855cd6); border-color: var(--looks-secondary, #855cd6); color: white; }
+.twpe-yaml-conversion-menu { position: absolute; inset-inline-end: 0; bottom: calc(100% + 6px); z-index: 2; width: max-content; max-width: min(24rem, calc(100vw - 4rem)); padding: 4px; border: 1px solid var(--ui-black-transparent, #44778b); border-radius: 7px; background: var(--ui-modal-background, #fff); }
+.twpe-yaml-conversion-menu [role=menuitem] { width: 100%; text-align: start; }
+
 /* Last, so the narrow layout wins over the frame rules above. */
 @media (max-width: 560px) {
     .twpe-yaml-dialog { width: calc(100vw - 16px); }

@@ -71,6 +71,9 @@ const messages = {
     schemaBlocks: "台本ブロック",
     conversionSource: "変換元の原文",
     confirmConversion: (label: string) => `${label}形式に変換しますか？`,
+    conversionScope: "変換する範囲を選択",
+    convertProject: (count: number) => `このプロジェクト内の${count}個のYAMLファイルをまとめて変換`,
+    confirmProject: (count: number, label: string) => `このプロジェクト内の${count}個のYAMLファイルを${label}形式に変換しますか？`,
     conversionUnavailable:
       "選択した変換は利用できなくなりました。変換先を選び直してください。",
     preparingConversion: "変換する内容を検証しています…",
@@ -143,6 +146,9 @@ const messages = {
     schemaBlocks: "Script blocks",
     conversionSource: "Source for conversion",
     confirmConversion: (label: string) => `Convert to ${label}?`,
+    conversionScope: "Choose conversion scope",
+    convertProject: (count: number) => `Convert ${count} YAML files in this project`,
+    confirmProject: (count: number, label: string) => `Convert ${count} YAML files in this project to ${label}?`,
     conversionUnavailable:
       "The selected conversion is no longer available. Choose a conversion again.",
     preparingConversion: "Validating the conversion…",
@@ -323,7 +329,24 @@ export function mountYamlEditor({
   cancelButton.dataset.dialogAction = "cancel";
   saveButton.dataset.dialogAction = "confirm";
   saveButton.className = "twpe-yaml-save";
-  footerActions.append(cancelButton, saveButton);
+  const saveGroup = doc.createElement("div");
+  saveGroup.className = "twpe-yaml-save-group";
+  const conversionScope = button("▼");
+  conversionScope.className = "twpe-yaml-conversion-scope";
+  conversionScope.setAttribute("aria-label", text.conversionScope);
+  conversionScope.setAttribute("aria-haspopup", "menu");
+  conversionScope.setAttribute("aria-expanded", "false");
+  conversionScope.hidden = true;
+  const scopeMenu = doc.createElement("div");
+  scopeMenu.className = "twpe-yaml-conversion-menu";
+  scopeMenu.setAttribute("role", "menu");
+  scopeMenu.setAttribute("aria-label", text.conversionScope);
+  scopeMenu.hidden = true;
+  const projectConversionButton = button("");
+  projectConversionButton.setAttribute("role", "menuitem");
+  scopeMenu.append(projectConversionButton);
+  saveGroup.append(saveButton);
+  footerActions.append(cancelButton, saveGroup);
   footer.append(selectionRow, footerActions);
   panel.append(
     activeNote,
@@ -393,7 +416,7 @@ export function mountYamlEditor({
     draft: string | null = null,
     conversionRequest: RepresentationOption['request'] = null,
     selectedRepresentation: string | null = null,
-    confirmRequested: {epoch: number; target: string | null} | null = null,
+    confirmRequested: {epoch: number; target: string | null; projectCount?: number} | null = null,
     opener: HTMLElement | SVGElement | null = null,
     hatEntry: (Disposable & {refresh(): void}) | null = null,
     replacementNotice = false,
@@ -584,7 +607,7 @@ export function mountYamlEditor({
         },
       ],
     ]);
-    for (const item of capabilities)
+    for (const item of capabilities.filter((item) => !item.kind.endsWith(":project")))
       options.set(item.kind, {
         label: formatLabel(item.kind, entry),
         available:
@@ -609,6 +632,56 @@ export function mountYamlEditor({
       });
     return options;
   }
+  function projectConversion(listed = entries(), entry = metadata()) {
+    if (!entry || conversionRequest?.direction !== "from-source" || externalFile ||
+        session || sourceLocationDraft || entry.dataSource?.kind === "url") return null;
+    const kind = `${conversionRequest.kind}:project`;
+    const supports = (item: typeof entry) => {
+      const capability = item.representations?.find(
+        (representation) => representation.kind === kind && representation.available !== false,
+      );
+      const active = item.activeRepresentation || "source";
+      return item.reference.providerId === entry.reference.providerId &&
+        item.format === "yaml" && item.available !== false && item.dataSource?.kind !== "url" &&
+        (active === "source" ? capability?.fromSource : capability?.fromRepresentations?.includes(active));
+    };
+    if (!supports(entry)) return null;
+    const count = listed.filter(supports).length;
+    return count > 1 ? {count, request: {kind, direction: "from-source" as const}} : null;
+  }
+  function closeScopeMenu(returnFocus = false) {
+    scopeMenu.hidden = true;
+    conversionScope.setAttribute("aria-expanded", "false");
+    if (returnFocus) conversionScope.focus();
+  }
+  function openScopeMenu() {
+    if (conversionScope.hidden || conversionScope.disabled) return;
+    scopeMenu.hidden = false;
+    conversionScope.setAttribute("aria-expanded", "true");
+    projectConversionButton.focus();
+  }
+  conversionScope.addEventListener("click", () =>
+    scopeMenu.hidden ? openScopeMenu() : closeScopeMenu(true),
+  );
+  conversionScope.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    openScopeMenu();
+  });
+  scopeMenu.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeScopeMenu(true);
+    }
+  });
+  saveGroup.addEventListener("focusout", (event) => {
+    if (!(event.relatedTarget instanceof win.Node) || !saveGroup.contains(event.relatedTarget))
+      closeScopeMenu();
+  });
+  dialog.addEventListener("pointerdown", (event) => {
+    if (event.target instanceof win.Node && !saveGroup.contains(event.target)) closeScopeMenu();
+  });
   function chooseFormat(kind: string) {
     const item = formatOptions().get(kind);
     if (pending || session || !item || item.available === false) return;
@@ -710,6 +783,17 @@ export function mountYamlEditor({
       selectedRepresentation === active
         ? null
         : selectedOption?.request || null;
+    const batch = projectConversion(listed, entry);
+    conversionScope.hidden = !batch;
+    conversionScope.disabled = saveButton.disabled || confirmation.open;
+    if (batch) {
+      projectConversionButton.textContent = text.convertProject(batch.count);
+      if (conversionScope.parentElement !== saveGroup) saveGroup.append(conversionScope, scopeMenu);
+    } else {
+      conversionScope.remove();
+      scopeMenu.remove();
+    }
+    if (!batch || conversionScope.disabled) closeScopeMenu();
     tablist.replaceChildren(
       ...[...representationOptions].map(([kind, item], index) => {
         const tab = button(item.label);
@@ -1220,10 +1304,11 @@ export function mountYamlEditor({
     chooseFormat(tabs[next].dataset.kind!);
   });
   function dismissConfirmation() {
+    const batch = confirmRequested?.projectCount !== undefined;
     confirmRequested = null;
     closing = false;
     if (confirmation.open) confirmation.close();
-    saveButton.focus();
+    (batch && !conversionScope.hidden ? conversionScope : saveButton).focus();
   }
   confirmationCancel.addEventListener("click", dismissConfirmation);
   confirmationClose.addEventListener("click", dismissConfirmation);
@@ -1250,15 +1335,21 @@ export function mountYamlEditor({
       requested.epoch === epoch &&
       selectedRepresentation === requested.target
     )
-      void saveRepresentation();
+      void saveRepresentation(requested.projectCount);
   });
-  async function saveRepresentation() {
+  async function saveRepresentation(projectCount?: number) {
     if (pending || !conversionRequest || !adapter || !displayedPreviewMatches())
       return;
     const generation = epoch,
       owner = adapter,
       reference = selected!,
-      requested = { ...conversionRequest };
+      singleRequest = { ...conversionRequest },
+      batch = projectCount === undefined ? null : projectConversion(),
+      requested = batch?.request ?? singleRequest;
+    if (projectCount !== undefined && batch?.count !== projectCount) {
+      showError(new Error(text.conversionUnavailable));
+      return;
+    }
     let commitStarted = false;
     pending = true;
     error.textContent = "";
@@ -1273,11 +1364,13 @@ export function mountYamlEditor({
       const prepared = await owner.prepareRepresentation!(snapshot!, requested);
       if (!current(generation, owner)) return;
       const capability = formatOptions().get(selectedRepresentation!);
+      const latestBatch = batch && projectConversion();
       if (
         !conversionRequest ||
         !capability ||
         capability.available === false ||
-        JSON.stringify(capability.request) !== JSON.stringify(requested)
+        JSON.stringify(capability.request) !== JSON.stringify(singleRequest) ||
+        (latestBatch?.count ?? undefined) !== projectCount
       )
         throw new Error(text.conversionUnavailable);
       if (
@@ -1312,9 +1405,9 @@ export function mountYamlEditor({
             selected = reference;
             capture();
             if (typeof cause === 'object' && cause !== null && 'rollbackSucceeded' in cause && cause.rollbackSucceeded === true) {
-              conversionRequest = { ...requested };
+              conversionRequest = singleRequest;
               selectedRepresentation =
-                requested.direction === "to-source" ? "source" : requested.kind;
+                singleRequest.direction === "to-source" ? "source" : singleRequest.kind;
             }
           } catch {
             /* Preserve the last preview when the owner cannot be resolved. */
@@ -1356,6 +1449,25 @@ export function mountYamlEditor({
       showStatus(text.ready);
     });
   });
+  function confirmConversion(projectCount?: number) {
+    confirmRequested = {epoch, target: selectedRepresentation, projectCount};
+    confirmationOK.textContent = text.convertConfirm;
+    confirmationOK.disabled = false;
+    confirmationDiscard.hidden = true;
+    const label = formatLabel(selectedRepresentation!);
+    confirmationMessage.textContent = projectCount === undefined
+      ? text.confirmConversion(label)
+      : text.confirmProject(projectCount, label);
+    confirmation.showModal();
+    confirmationCancel.focus();
+  }
+  projectConversionButton.addEventListener("click", () => {
+    const batch = projectConversion();
+    if (batch && !saveButton.disabled && !confirmation.open) {
+      closeScopeMenu();
+      confirmConversion(batch.count);
+    }
+  });
   saveButton.addEventListener("click", () => {
     if (sourceLocationDraft || metadata()?.dataSource?.kind === "url") {
       if (sourceLocationDraft && !preparedSourceLocation) return;
@@ -1376,15 +1488,7 @@ export function mountYamlEditor({
         render();
         return;
       }
-      confirmRequested = { epoch, target: selectedRepresentation };
-      confirmationOK.textContent = text.convertConfirm;
-      confirmationOK.disabled = false;
-      confirmationDiscard.hidden = true;
-      confirmationMessage.textContent = text.confirmConversion(
-        formatLabel(selectedRepresentation!),
-      );
-      confirmation.showModal();
-      confirmationCancel.focus();
+      confirmConversion();
       return;
     }
     if (!session) {
