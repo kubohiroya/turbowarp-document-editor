@@ -57,6 +57,7 @@ const messages = {
     saving: "エディターへ保存しています…",
     saved: "エディターへ反映しました。",
     saveFailed: "保存できませんでした。編集内容は保持しています。",
+    sourceChanged: "元の台本が変更されています。編集内容を控えてから、台本を開き直してください。",
     failed: "操作を完了できませんでした。",
     tooLarge: "文書のサイズが上限を超えています。",
     unavailable: "この文書は現在利用できません。",
@@ -132,6 +133,7 @@ const messages = {
     saving: "Saving to the Editor…",
     saved: "Changes applied to the Editor.",
     saveFailed: "Could not save. Your editing content is retained.",
+    sourceChanged: "The original script changed. Keep your draft and reopen the script before saving.",
     failed: "The operation could not be completed.",
     tooLarge: "The document exceeds the size limit.",
     unavailable: "This document is currently unavailable.",
@@ -537,15 +539,26 @@ export function mountYamlEditor({
         else win.setTimeout(resolve, 0);
       });
       if (!valid()) return;
-      const model =
-        kind === "source" && draft !== null
-          ? { kind, source: draft! }
-          : typeof owner.previewRepresentation === "function"
-            ? await owner.previewRepresentation(baseline!, { kind })
-            : kind === "source" &&
-                (metadata()?.activeRepresentation || "source") === "source"
-              ? { kind, source: baseline.source }
-              : null;
+      let model;
+      try {
+        model =
+          kind === "source" && draft !== null
+            ? { kind, source: draft! }
+            : typeof owner.previewRepresentation === "function"
+              ? await owner.previewRepresentation(baseline!, { kind })
+              : kind === "source" &&
+                  (metadata()?.activeRepresentation || "source") === "source"
+                ? { kind, source: baseline.source }
+                : null;
+      } catch (cause) {
+        // Playback may move actors after capture; a source preview can still show its captured text.
+        if (
+          kind !== "source" || (metadata()?.activeRepresentation || "source") !== "source" ||
+          typeof cause !== "object" || cause === null || !("code" in cause) ||
+          cause.code !== "PROJECT_CONFLICT"
+        ) throw cause;
+        model = { kind, source: baseline.source };
+      }
       if (!valid()) return;
       if (!model || model.kind !== kind || typeof model.source !== "string")
         throw new Error("The owner did not provide a preview for this format.");
@@ -1496,11 +1509,16 @@ export function mountYamlEditor({
       void operate(async (generation, owner) => {
         const active = metadata()?.activeRepresentation || "source";
         if (active === "source") {
-          const prepared = await owner.prepare(snapshot!, previewReady!.source);
+          // Apply the edited source to the current project, retaining playback and unrelated edits.
+          // A changed source or replaced project is never silently overwritten.
+          const saveSnapshot = owner.capture();
+          if (saveSnapshot.source !== snapshot!.source || saveSnapshot.sourceName !== snapshot!.sourceName)
+            throw new Error(text.sourceChanged);
+          const prepared = await owner.prepare(saveSnapshot, previewReady!.source);
           if (!current(generation, owner)) return;
           commitLocked = true;
           render();
-          await owner.commit(snapshot!, prepared);
+          await owner.commit(saveSnapshot, prepared);
         } else {
           if (
             typeof owner.prepareRepresentation !== "function" ||

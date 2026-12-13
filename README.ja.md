@@ -71,3 +71,9 @@ npx @kubohiroya/turbowarp-document-editor --site-dir /absolute/path/to/built-gui
 ## ライセンス
 
 MPL-2.0。[LICENSE](LICENSE)、[NOTICE](NOTICE)、[コード由来の確認記録](docs/license-provenance.md)を参照してください。GUI配布物のライセンス条件と依存パッケージの通知は引き続き維持します。
+
+## 0.4.1: 再生中の台本編集
+
+紙芝居の自動再生でスプライトの表示が変わっても、開いた台本を編集・保存できます。保存時に元の台本が一致することを確認し、現在の作品状態に編集を反映します。別の編集で台本自体が変わった場合は上書きを拒否し、編集中の内容を保持します。
+
+検証: 型検査、単体35件、ブラウザー47件、実際の検索講座での編集・保存・再読込など13項目。切り戻しは利用側の固定版とlockを0.4.0へ戻します。関連: [講座DSL移行](https://github.com/kubohiroya/turbowarp-plus-guides-intro/issues/5)。
