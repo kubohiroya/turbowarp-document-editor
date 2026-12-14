@@ -41,6 +41,19 @@ The package inserts its stylesheet once when mounted. Hosts that load CSS themse
 
 For Webpack 4, wrap the host configuration with `withDocumentEditorWebpack4` from `@kubohiroya/turbowarp-document-editor/webpack4`. The adapter resolves package subpaths and includes the compiled ESM in the host's existing Babel rule. GUI hosts consume generated JavaScript and declaration files; they do not need a TypeScript loader.
 
+### Locating text in a YAML preview
+
+`editor.getSearchableYamlDocuments()` returns the SB3 YAML files that the project's hats reference and that are available, each with its document reference, filename and text (line endings normalized to LF). `editor.openYamlPreview(reference, {start, end, expectedText})` opens that document and selects the half-open range `[start, end)` in UTF-16 code units. The return value says whether the request was accepted; the selection happens once the preview has loaded. When `expectedText` is given, the range is selected only if its text matches.
+
+`editor.stageYamlReplacement(reference, range, source, text)` checks the matched range against the text found at search time and stages the replacement as a draft in the preview. Pass in `source` the LF-normalized text you got from the search. When the user saves, the document owner validates it and applies it to the project.
+
+### Docked panels, YAML transfer and external YAML files
+
+- `openPanel(request)` (an option of `mountDocumentEditor`): when the host supplies it, a YAML document opens as a panel in the host's dock (for example Dockview) instead of a modal dialog. `request` carries the document `reference`, `filename` and `mount(element, close)`; return `true` when the panel was opened.
+- `projectTransfer` (an option of `mountDocumentEditor`: an object with `copy`, `read`, `drag`, `accepts` and `drop`, such as the one `createProjectJSONTransfer(window, 'yaml')` of `@kubohiroya/turbowarp-script-transfer` returns): adds "Copy or drag YAML" and "Paste YAML" buttons to the preview and accepts a dropped YAML payload, through the OS clipboard and drag data. It is meant for hosts such as TurboWarp Plus Desktop whose windows do not share an origin.
+- `createExternalYamlMenuAction({vm, port, locale, openPanel, document})` returns `{label, open}`: a menu item, "Open external YAML file…", that opens a YAML file outside the project in a docked panel and saves back to that file. The host supplies `port` (`open()`, `save(id, revision, source)`, `close(id)`). The YAML is checked before saving, a stale draft is refused, and the file's BOM and CRLF line endings are kept. It needs `openPanel`; without a dock the file is closed again and an error is shown.
+- `focusDocumentReference({vm, registry, readReference, reference})` (from `@kubohiroya/turbowarp-document-editor/focus-document`) selects the sprite or stage whose hat owns a document reference and returns `{targetId, rootId}`, or `null` when none does.
+
 ## Save and conversion behavior
 
 Tab previews run asynchronously and discard obsolete responses. Save reuses the exact candidate produced for the current preview. Cancel and close leave the VM unchanged.
@@ -52,10 +65,14 @@ An HTTPS source is fetched for preview. Save reuses the validated fetched candid
 ## External editing
 
 ```sh
-npx @kubohiroya/turbowarp-document-editor --site-dir /absolute/path/to/built-gui
+npx @kubohiroya/turbowarp-document-editor --site-dir /absolute/path/to/built-gui [--data-dir DIR] [--port PORT]
 ```
 
+`--data-dir` chooses where the working copies and the private VSCode profile are kept (a new `twpe-yaml-*` folder is made inside it; the default is the system temporary directory, and it must lie outside the site). `--port` fixes the local port (0–65535; by default the OS picks one). On start the command prints the URL, the working-copy folder and the VSCode profile folder; Ctrl-C stops the host. Calling `startDocumentEditorHost` yourself also accepts `launchEditor` to replace the VSCode launch.
+
 The companion opens `/editor.html` by default. Distributions can inject `publicPath` and `editorPath` through `startDocumentEditorHost`. External edits are not applied to the project until the dialog's Save action.
+
+File tabs of a project folder can use the same host. `config.formats` lists the supported `yaml`, `json` and `text`. A `format: 'text'` session opens a working copy that keeps the file name (JavaScript, Markdown and so on) and sets no JSON Schema; the VSCode workspace file gets a `.txt` suffix so it opens as text. Fetching changes, restarting and ending a session use the same API as before, and the working copy is kept after the session ends. The existing YAML and JSON APIs are unchanged.
 
 The host listens only on `127.0.0.1` and checks Origin, Host, and session tokens. It passes only private session files to VSCode and isolates each document's JSON Schema settings. Existing protocol names are retained for compatibility.
 

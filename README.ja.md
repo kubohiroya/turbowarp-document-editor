@@ -40,6 +40,13 @@ const editor = mountDocumentEditor({
 
 `editor.stageYamlReplacement(reference, range, source, text)` は、検索時の本文と一致範囲を照合して置換をプレビューに下書きします。`source` には検索時に取得した LF 改行の本文を渡します。ユーザーが保存すると、文書提供元が検証して作品に反映します。
 
+### 分割パネル・YAML の受け渡し・外部 YAML ファイル
+
+- `openPanel(request)`（`mountDocumentEditor` のオプション）: ホストが渡すと、YAML 文書をモーダルのダイアログではなく、ホストのドック（Dockview など）のパネルとして開きます。`request` は文書の `reference`・`filename`・`mount(element, close)` を持ち、パネルを開けたら `true` を返します。
+- `projectTransfer`（`mountDocumentEditor` のオプション。`copy`・`read`・`drag`・`accepts`・`drop` を持つオブジェクトで、`@kubohiroya/turbowarp-script-transfer` の `createProjectJSONTransfer(window, 'yaml')` が返すもの）: プレビューに「YAML をコピー／ドラッグ」と「YAML を貼り付け」のボタンを加え、ドロップされた YAML も受け取ります。OS のクリップボードとドラッグのデータを使うので、ウィンドウ同士がオリジンを共有しない TurboWarp Plus Desktop のようなホスト向けです。
+- `createExternalYamlMenuAction({vm, port, locale, openPanel, document})`: `{label, open}` を返します。作品の外にある YAML ファイルをパネルで開き、そのファイルへ保存するメニュー項目「外部YAMLファイルを開く…」です。ホストが `port`（`open()`・`save(id, revision, source)`・`close(id)`）を渡します。保存前に YAML を検査し、古い下書きは拒み、ファイルの BOM と CRLF 改行は保ちます。`openPanel` が必要で、ドックがないときはファイルを閉じてエラーを表示します。
+- `focusDocumentReference({vm, registry, readReference, reference})`（`@kubohiroya/turbowarp-document-editor/focus-document`）: 文書の参照を持つハットのあるスプライト（またはステージ）を選び、`{targetId, rootId}` を返します。見つからなければ `null` です。
+
 ## 保存と変換
 
 タブ切替は非同期で、古い応答を破棄します。同一セッションのプレビュー候補を保存時にも使います。キャンセル・閉じるではVMを変更しません。保存は所有者の検証と差分適用を呼び出し、関係するブロック・文書メタデータだけを更新します。SB3全体の圧縮・再読込・作品の停止はしません。
@@ -49,8 +56,10 @@ HTTPS文書はプレビュー時に取得し、保存時は検証した候補を
 ## 外部エディタ連携
 
 ```sh
-npx @kubohiroya/turbowarp-document-editor --site-dir /absolute/path/to/built-gui
+npx @kubohiroya/turbowarp-document-editor --site-dir /absolute/path/to/built-gui [--data-dir DIR] [--port PORT]
 ```
+
+`--data-dir` は作業コピーと専用の VSCode プロファイルを置く場所です（中に新しい `twpe-yaml-*` フォルダーを作ります。省略するとシステムの一時ディレクトリで、配信サイトの外でなければなりません）。`--port` はローカルのポート（0〜65535）で、省略すると OS が選びます。起動すると URL・作業コピーのフォルダー・VSCode プロファイルのフォルダーを表示し、Ctrl-C で止まります。`startDocumentEditorHost` を直接呼ぶ場合は、`launchEditor` で VSCode の起動を差し替えることもできます。
 
 標準では `/editor.html` を開きます。配信サイトは `startDocumentEditorHost` に `publicPath` と `editorPath` を渡せます。ブラウザでの変更は保存を押すまで作品に反映しません。
 
