@@ -15,7 +15,7 @@ Reusable document editing UI and a local external-editor companion for TurboWarp
 | `turbowarp-document-source` | References and update candidates for SB3 files, HTTPS sources, YAML blocks, and schema-specific blocks |
 | `turbowarp-document-editor` | Document dialog, asynchronous previews, conversion confirmation, validation/save actions, and external editing |
 | scratch-gui fork | Mounts the UI and supplies the VM, Blockly, language, and startup flags |
-| `turbowarp-plus-editor` | Pins, builds, and distributes the GUI |
+| `turbowarp-plus-editor` | Pins and builds the GUI and distributes it on GitHub Pages; it injects no editing UI of its own |
 
 This package does not depend on the GUI, distribution site, or Kamishibai App. A document owner registers its schema, guide URL, localized title, conversions, validation, and project updates. For example, the Kamishibai owner supplies “Kamishibai script data”; other owners can use the neutral “Data source” title.
 
@@ -76,13 +76,13 @@ npx @kubohiroya/turbowarp-document-editor --site-dir /absolute/path/to/built-gui
 
 The companion opens `/editor.html` by default. Distributions can inject `publicPath` and `editorPath` through `startDocumentEditorHost`. External edits are not applied to the project until the dialog's Save action.
 
-File tabs of a project folder can use the same host. `config.formats` lists the supported `yaml`, `json` and `text`. A `format: 'text'` session opens a working copy that keeps the file name (JavaScript, Markdown and so on) and sets no JSON Schema; the VSCode workspace file gets a `.txt` suffix so it opens as text. Fetching changes, restarting and ending a session use the same API as before, and the working copy is kept after the session ends. The existing YAML and JSON APIs are unchanged.
+File tabs of a project folder can use the same host. `config.formats` lists the supported `yaml`, `json` and `text`. A `format: 'text'` session opens a working copy that keeps the file name (JavaScript, Markdown and so on) and sets no JSON Schema; the VSCode workspace file gets a `.txt` suffix so it opens as text. Fetching changes, restarting and ending a session use the same API as before, and the working copy is kept after the session ends. To roll back, revert the `text` support and rebuild. The existing YAML and JSON APIs are unchanged.
 
 The host listens only on `127.0.0.1` and checks Origin, Host, and session tokens. It passes only private session files to VSCode and isolates each document's JSON Schema settings. Existing protocol names are retained for compatibility.
 
 ## TypeScript development
 
-All maintained application, companion, integration-adapter, and test code is TypeScript. Build output is generated under `dist/`; ESM browser/Node entries, the CommonJS Webpack adapter, declaration files, and the stylesheet are included in the package.
+All maintained application, companion, integration-adapter, and test code is TypeScript. Build output is generated under `dist/`; ESM browser/Node entries, the CommonJS Webpack adapter, declaration files, and the stylesheet are included in the package. Installing the package as a Git dependency also builds it through `prepare`.
 
 ```sh
 npm ci
