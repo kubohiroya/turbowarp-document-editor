@@ -3,6 +3,7 @@ import type {CompanionConfig, Disposable, DocumentAdapter, DocumentEditorOptions
 import { createEmbeddedYamlDocument } from "./document.ts";
 import { renderBlockPreview } from "./block-preview.ts";
 import { focusDocumentReference } from "./focus-document.ts";
+import { canReachCompanion } from "./companion-origin.ts";
 import { attachEmbeddedYamlHat } from "./hat-entry.ts";
 import { getYamlEditorProviders } from "./provider-bootstrap.ts";
 import { attachDialogWindow, windowIcon as dialogIcon } from "./dialog-window.ts";
@@ -1590,7 +1591,13 @@ export function mountYamlEditor({
     onError: (cause) =>
       console.error("Could not attach the document hat icon.", cause),
   });
-  const ready = externalFile ? Promise.resolve() : request("/config")
+  // A host that passes its own fetch supplies the bridge; otherwise only a loopback page can reach the companion.
+  const askCompanion = !externalFile && (fetchOption !== undefined || canReachCompanion(win.location));
+  const ready = externalFile ? Promise.resolve() : !askCompanion
+    ? Promise.resolve().then(() => {
+      if (!disposed) render();
+    })
+    : request("/config")
     .then((config) => {
       if (disposed) return;
       if (config.available !== true || typeof config.token !== "string")
