@@ -26,11 +26,13 @@ const messages = {
     restore: "元のサイズに戻す",
     cancel: "キャンセル",
     confirmTitle: "確認",
-    convertConfirm: "変換する",
+    convertConfirm: "切り替える",
     confirmClose: "変更を保存して文書を閉じますか？",
     discard: "破棄して閉じる",
     saveAndClose: "保存して閉じる",
-    save: "表示されている形式に変換して検証・保存",
+    save: "検証して保存",
+    switchTo: (label: string) => `${label}に切り替える`,
+    showDetails: "詳細",
     document: "文書",
     selectOne: "文書を選択してください",
     format: "形式",
@@ -41,9 +43,13 @@ const messages = {
     validateSchema: "JSON Schemaで検証",
     edit: "外部エディタで編集",
     open: "文書を確認・編集",
+    openView: (label: string) => `${label}中。押すと文書の確認・編集と、表示の切り替えができます`,
     ready: "",
     localOnly:
-      "外部エディタで編集するには、ローカル連携を使ってエディタを開いてください。",
+      "外部エディタでの編集は、手元のPCでローカル連携を起動し、そこから開いたエディターで使えます。",
+    editNeedsSource: (label: string) =>
+      `外部エディタで編集するには、先に${label}に切り替えてください。`,
+    editNeedsSave: "外部エディタで編集するには、先に変更を保存してください。",
     starting: "VSCodeを開いています…",
     editing:
       "VSCodeで文書を保存してから、画面下のボタンでエディターへ反映してください。",
@@ -69,19 +75,21 @@ const messages = {
     toSource: "原文へ反映",
     rawYAML: "YAMLテキスト",
     rawJSON: "JSONテキスト",
-    yamlBlocks: "YAMLブロック",
-    schemaBlocks: "台本ブロック",
+    yamlView: "YAML表示",
+    jsonView: "JSON表示",
+    yamlBlocks: (format: string) => `${format}構造表示`,
+    schemaBlocks: "ブロック表示",
     conversionSource: "変換元の原文",
-    confirmConversion: (label: string) => `${label}形式に変換しますか？`,
-    conversionScope: "変換する範囲を選択",
-    convertProject: (count: number) => `このプロジェクト内の${count}個のYAMLファイルをまとめて変換`,
-    confirmProject: (count: number, label: string) => `このプロジェクト内の${count}個のYAMLファイルを${label}形式に変換しますか？`,
+    confirmConversion: (label: string) => `ブロックでの変更を文書に反映して、${label}に切り替えますか？`,
+    conversionScope: "切り替える範囲を選択",
+    convertProject: (count: number) => `このプロジェクト内の${count}個のYAMLファイルをまとめて切り替える`,
+    confirmProject: (count: number, label: string) => `このプロジェクト内の${count}個のYAMLファイルを、まとめて${label}に切り替えますか？`,
     conversionUnavailable:
       "選択した変換は利用できなくなりました。変換先を選び直してください。",
     preparingConversion: "変換する内容を検証しています…",
     conversionFailed: "変換できませんでした。原文と作品を確認してください。",
     active: "保存済み",
-    convertHint: "このタブで表示されている形式に変換して保存できます",
+    convertHint: "プレビューです。下のボタンを押すと、この表示に切り替わります",
     source: "原文",
     viaSource:
       "別の表現へ変換する前に、現在のブロックの変更を原文へ反映してください。",
@@ -102,11 +110,13 @@ const messages = {
     restore: "Restore window",
     cancel: "Cancel",
     confirmTitle: "Confirm",
-    convertConfirm: "Convert",
+    convertConfirm: "Switch",
     confirmClose: "Save changes before closing this document?",
     discard: "Discard changes",
     saveAndClose: "Save and close",
-    save: "Convert, validate and save the displayed format",
+    save: "Validate and save",
+    switchTo: (label: string) => `Switch to ${label}`,
+    showDetails: "Details",
     document: "Document",
     selectOne: "Select a document",
     format: "Format",
@@ -117,9 +127,13 @@ const messages = {
     validateSchema: "Validate with JSON Schema",
     edit: "Edit in external editor",
     open: "View or edit document",
+    openView: (label: string) => `Shown in ${label}. Open to view, edit or switch the view`,
     ready: "",
     localOnly:
-      "Open the editor through the local companion to edit in an external editor.",
+      "To edit in an external editor, start the local companion on your computer and open the Editor from it.",
+    editNeedsSource: (label: string) =>
+      `To edit in an external editor, switch to ${label} first.`,
+    editNeedsSave: "To edit in an external editor, save your changes first.",
     starting: "Opening VSCode…",
     editing:
       "Save the document in VSCode, then choose “Save” here to apply it to the Editor.",
@@ -145,19 +159,21 @@ const messages = {
     toSource: "Apply to source",
     rawYAML: "YAML text",
     rawJSON: "JSON text",
-    yamlBlocks: "YAML blocks",
-    schemaBlocks: "Script blocks",
+    yamlView: "YAML view",
+    jsonView: "JSON view",
+    yamlBlocks: (format: string) => `${format} structure view`,
+    schemaBlocks: "Block view",
     conversionSource: "Source for conversion",
-    confirmConversion: (label: string) => `Convert to ${label}?`,
-    conversionScope: "Choose conversion scope",
-    convertProject: (count: number) => `Convert ${count} YAML files in this project`,
-    confirmProject: (count: number, label: string) => `Convert ${count} YAML files in this project to ${label}?`,
+    confirmConversion: (label: string) => `Apply the block changes to the document and switch to ${label}?`,
+    conversionScope: "Choose what to switch",
+    convertProject: (count: number) => `Switch ${count} YAML files in this project`,
+    confirmProject: (count: number, label: string) => `Switch ${count} YAML files in this project to ${label}?`,
     conversionUnavailable:
       "The selected conversion is no longer available. Choose a conversion again.",
     preparingConversion: "Validating the conversion…",
     conversionFailed: "Conversion failed. Check the source and project.",
     active: "Saved",
-    convertHint: "You can convert to the format shown in this tab and save it.",
+    convertHint: "This is a preview. Use the button below to switch to this view.",
     source: "Source",
     viaSource:
       "Apply the current block changes to source before converting to another representation.",
@@ -277,9 +293,14 @@ export function mountYamlEditor({
   tablist.className = "twpe-yaml-tabs";
   tablist.setAttribute("role", "tablist");
   tablist.setAttribute("aria-label", text.format);
+  // The document's own structure as blocks sits between the two main views, so it is offered on request.
+  const detailsButton = button(text.showDetails);
+  detailsButton.className = "twpe-yaml-format-details";
+  detailsButton.setAttribute("aria-expanded", "false");
+  detailsButton.hidden = true;
   const tabToolbar = doc.createElement("div");
   tabToolbar.className = "twpe-yaml-tab-toolbar";
-  tabToolbar.append(tablist, actions);
+  tabToolbar.append(tablist, detailsButton, actions);
   const panel = doc.createElement("div");
   panel.id = id("twpe-yaml-tabpanel");
   panel.setAttribute("role", "tabpanel");
@@ -298,7 +319,12 @@ export function mountYamlEditor({
   preview.spellcheck = false;
   const sourcePreview = doc.createElement("div");
   sourcePreview.className = "twpe-yaml-source-preview";
-  sourcePreview.append(preview, editButton);
+  // A disabled button cannot explain itself, so the reason stays visible below the text.
+  const editHint = paragraph();
+  editHint.id = id("twpe-yaml-external-hint");
+  editHint.className = "twpe-yaml-external-hint";
+  editHint.hidden = true;
+  sourcePreview.append(preview, editButton, editHint);
   const blockPreview = doc.createElement("div");
   blockPreview.className = "twpe-yaml-block-preview";
   blockPreview.setAttribute("aria-label", "ブロックのプレビュー");
@@ -411,7 +437,8 @@ export function mountYamlEditor({
     commitLocked = false,
     converting = false,
     ignoredCloseEvents = 0;
-  let bridge: CompanionConfig | null = null,
+  let companionChecked = false,
+    bridge: CompanionConfig | null = null,
     adapter: DocumentAdapter | null = null,
     selected: DocumentReference | null = null,
     snapshot: DocumentSnapshot | null = null,
@@ -419,6 +446,7 @@ export function mountYamlEditor({
     draft: string | null = null,
     conversionRequest: RepresentationOption['request'] = null,
     selectedRepresentation: string | null = null,
+    detailsOpen = false,
     confirmRequested: {epoch: number; target: string | null; projectCount?: number} | null = null,
     opener: HTMLElement | SVGElement | null = null,
     hatEntry: (Disposable & {refresh(): void}) | null = null,
@@ -592,8 +620,8 @@ export function mountYamlEditor({
   }
   function formatLabel(kind: string, entry = metadata()) {
     if (kind === "source")
-      return entry?.format === "json" ? text.rawJSON : text.rawYAML;
-    if (kind === "yaml-blocks") return text.yamlBlocks;
+      return entry?.format === "json" ? text.jsonView : text.yamlView;
+    if (kind === "yaml-blocks") return text.yamlBlocks(entry?.format === "json" ? "JSON" : "YAML");
     if (kind === "schema-blocks") return text.schemaBlocks;
     return (
       entry?.representations?.find((item) => item.kind === kind)?.label || kind
@@ -645,6 +673,18 @@ export function mountYamlEditor({
         request: null,
       });
     return options;
+  }
+  function hatLabel(reference?: DocumentReference) {
+    const entry = reference && entries().find((item) => same(item.reference, reference));
+    if (!entry || entry.dataSource?.kind === "url" ||
+        !entry.representations?.some((item) => !item.kind.endsWith(":project"))) return text.open;
+    return text.openView(formatLabel(entry.activeRepresentation || "source", entry));
+  }
+  /** Block edits the document does not hold yet. Switching applies them, so it asks first. */
+  function hasUnappliedBlocks() {
+    if ((metadata()?.activeRepresentation || "source") === "source" || !snapshot || !previewReady) return false;
+    const lines = (source: string) => source.replace(/\r\n?/g, "\n");
+    return lines(previewReady.source) !== lines(snapshot.source);
   }
   function projectConversion(listed = entries(), entry = metadata()) {
     if (!entry || conversionRequest?.direction !== "from-source" || externalFile ||
@@ -797,6 +837,8 @@ export function mountYamlEditor({
       selectedRepresentation === active
         ? null
         : selectedOption?.request || null;
+    if (conversionRequest && !sourceLocationDraft && !externalFile)
+      saveButton.textContent = text.switchTo(formatLabel(selectedRepresentation, entry));
     const batch = projectConversion(listed, entry);
     conversionScope.hidden = !batch;
     conversionScope.disabled = saveButton.disabled || confirmation.open;
@@ -808,8 +850,18 @@ export function mountYamlEditor({
       scopeMenu.remove();
     }
     if (!batch || conversionScope.disabled) closeScopeMenu();
+    const hasDetails = representationOptions.has("schema-blocks") && representationOptions.has("yaml-blocks");
+    const detailsNeeded = active === "yaml-blocks" || selectedRepresentation === "yaml-blocks";
+    const showDetails = detailsOpen || detailsNeeded;
+    detailsButton.hidden = !hasDetails || detailsNeeded;
+    detailsButton.setAttribute("aria-expanded", String(showDetails));
+    const views = [...representationOptions];
+    if (hasDetails) {
+      const [details] = views.splice(views.findIndex(([kind]) => kind === "yaml-blocks"), 1);
+      if (showDetails) views.push(details);
+    }
     tablist.replaceChildren(
-      ...[...representationOptions].map(([kind, item], index) => {
+      ...views.map(([kind, item], index) => {
         const tab = button(item.label);
         tab.id = id(`twpe-yaml-format-${index}`);
         tab.dataset.kind = kind;
@@ -857,12 +909,21 @@ export function mountYamlEditor({
     preview.readOnly = !docked || pending || !availability.available || Boolean(session) ||
       Boolean(sourceLocationDraft) || entry?.dataSource?.kind === "url" ||
       active !== "source" || selectedRepresentation !== "source" || !displayedPreviewMatches();
-    preview.setAttribute("aria-label", formatLabel("source", entry));
+    preview.setAttribute("aria-label", entry?.format === "json" ? text.rawJSON : text.rawYAML);
     sourcePreview.hidden = selectedRepresentation !== "source";
     preview.hidden = selectedRepresentation !== "source";
     blockPreview.hidden = selectedRepresentation === "source";
     previewLoading.hidden = !previewPending;
     editButton.disabled ||= selectedRepresentation !== "source";
+    const editReason = externalFile || !companionChecked || !availability.available || session ||
+        sourceLocationDraft || entry?.dataSource?.kind === "url" ? ""
+      : !bridge ? text.localOnly
+      : active !== "source" ? text.editNeedsSource(formatLabel("source", entry))
+      : inlineDraft ? text.editNeedsSave : "";
+    editHint.textContent = editReason;
+    editHint.hidden = !editReason;
+    if (editReason) editButton.setAttribute("aria-describedby", editHint.id);
+    else editButton.removeAttribute("aria-describedby");
     if (copyTransfer && pasteTransfer) {
       copyTransfer.hidden = pasteTransfer.hidden = !embeddedYaml(entry);
       copyTransfer.disabled = pasteTransfer.disabled = !canTransfer();
@@ -927,6 +988,7 @@ export function mountYamlEditor({
     confirmRequested = null;
     closing = false;
     selectedRepresentation = null;
+    detailsOpen = false;
     endSession(session?.id);
     session = null;
     draft = null;
@@ -1295,6 +1357,10 @@ export function mountYamlEditor({
     if (typeof saved.revision === "number") session!.revision = saved.revision;
     return saved.source;
   }
+  detailsButton.addEventListener("click", () => {
+    detailsOpen = !detailsOpen;
+    render();
+  });
   tablist.addEventListener("click", (event) => {
     const tab = (event.target as Element).closest<HTMLButtonElement>("[role=tab]");
     if (tab && !tab.disabled) chooseFormat(tab.dataset.kind!);
@@ -1502,7 +1568,8 @@ export function mountYamlEditor({
         render();
         return;
       }
-      confirmConversion();
+      if (hasUnappliedBlocks()) confirmConversion();
+      else void saveRepresentation();
       return;
     }
     if (!session) {
@@ -1585,7 +1652,7 @@ export function mountYamlEditor({
     readReference,
     window: win,
     getScratch: getScratch || (() => win.Scratch),
-    label: text.open,
+    label: hatLabel,
     canOpen: () => !disposed && !pending && !dialog.open,
     onOpen: openFromHat,
     onError: (cause) =>
@@ -1595,6 +1662,7 @@ export function mountYamlEditor({
   const askCompanion = !externalFile && (fetchOption !== undefined || canReachCompanion(win.location));
   const ready = externalFile ? Promise.resolve() : !askCompanion
     ? Promise.resolve().then(() => {
+      companionChecked = true;
       if (!disposed) render();
     })
     : request("/config")
@@ -1603,9 +1671,11 @@ export function mountYamlEditor({
       if (config.available !== true || typeof config.token !== "string")
         throw new Error(text.localOnly);
       bridge = config;
+      companionChecked = true;
       render();
     })
     .catch(() => {
+      companionChecked = true;
       if (!disposed) render();
     });
   return {
