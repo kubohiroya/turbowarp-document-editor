@@ -5,7 +5,7 @@ name: Release
 #
 # npmjs.com side (package Settings -> Trusted publisher) must name:
 #   Organization or user  kubohiroya
-#   Repository            turbowarp-document-editor
+#   Repository            turbowarp-plus-editor-document-editor
 #   Workflow filename     release.yml   <- the filename alone
 #   Environment           (empty)
 on:

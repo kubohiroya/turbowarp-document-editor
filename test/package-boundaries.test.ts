@@ -31,7 +31,7 @@ test('Webpack 4 adapter preserves the host config and applies to each compilatio
     const [adapted] = withDocumentEditorWebpack4([config]);
     assert.equal(adapted.resolve.alias['existing$'], config.resolve.alias['existing$']);
     assert.equal(config.module.rules[0].include, '/host/src');
-    for (const name of ['turbowarp-document-editor$', 'turbowarp-document-source/protocol$', 'turbowarp-document-data/composition$',
+    for (const name of ['turbowarp-plus-editor-document-editor$', 'turbowarp-document-source/protocol$', 'turbowarp-document-data/composition$',
         'turbowarp-document-data/document-source$', 'turbowarp-document-data/project-views$', 'turbowarp-yaml-json/yaml-blocks$']) {
         const filename = adapted.resolve.alias['@kubohiroya/' + name];
         assert((await fs.stat(filename)).isFile());

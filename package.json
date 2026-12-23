@@ -1,6 +1,6 @@
 {
-  "name": "@kubohiroya/turbowarp-document-editor",
-  "version": "0.4.6",
+  "name": "@kubohiroya/turbowarp-plus-editor-document-editor",
+  "version": "0.4.7",
   "description": "Reusable document-source dialog, block previews and external editing for TurboWarp GUI hosts.",
   "type": "module",
   "license": "MPL-2.0",
@@ -11,7 +11,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kubohiroya/turbowarp-document-editor.git"
+    "url": "git+https://github.com/kubohiroya/turbowarp-plus-editor-document-editor.git"
   },
   "exports": {
     ".": {
@@ -119,6 +119,7 @@
     "tag": "latest"
   },
   "bin": {
+    "turbowarp-plus-editor-document-editor": "dist/node/cli.js",
     "turbowarp-document-editor": "dist/node/cli.js"
   },
   "main": "./dist/src/index.js",

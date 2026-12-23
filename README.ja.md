@@ -1,4 +1,6 @@
-# turbowarp-document-editor
+# turbowarp-plus-editor-document-editor
+
+旧 npm 名は `@kubohiroya/turbowarp-document-editor` です。新規導入と更新には `@kubohiroya/turbowarp-plus-editor-document-editor` を使用してください。
 
 [English](README.md)
 
@@ -11,7 +13,7 @@ TurboWarpのデータソースを編集する共通UIと、ローカル外部エ
 ## 依存の方向
 
 - `turbowarp-document-source`：SB3内ファイル・HTTPS参照・共通ブロック・スキーマ専用ブロックの参照契約と更新候補を扱います。
-- `turbowarp-document-editor`：ダイアログ、非同期タブプレビュー、形式変換の確認、検証と保存、外部エディタ連携を提供します。
+- `turbowarp-plus-editor-document-editor`：ダイアログ、非同期タブプレビュー、形式変換の確認、検証と保存、外部エディタ連携を提供します。
 - `scratch-gui`フォーク：共通UIをマウントし、VM・Blockly・言語・起動時フラグを渡します。
 - `turbowarp-plus-editor`：固定したGUIをビルドしてGitHub Pagesで配信します。編集UIを追加注入しません。
 
@@ -21,7 +23,7 @@ TurboWarpのデータソースを編集する共通UIと、ローカル外部エ
 
 ```js
 import {mountDocumentEditor,
-    registerDocumentSourceRootHatShape} from '@kubohiroya/turbowarp-document-editor';
+    registerDocumentSourceRootHatShape} from '@kubohiroya/turbowarp-plus-editor-document-editor';
 
 registerDocumentSourceRootHatShape(Blockly);
 const editor = mountDocumentEditor({
@@ -36,7 +38,7 @@ const editor = mountDocumentEditor({
 
 起動時のスイッチはありません。何が出るかは登録された提供元が決めます。提供元が所有する文書のハットにファイルのアイコンが付き、提供元が参照元を変更できるとした文書では参照元（SB3内のファイル・外部URL）の操作が出ます。そのような提供元のない作品は、本家のTurboWarpと同じ見た目です。
 
-スタイルはマウント時に一度挿入します。ホストがCSSを別途読み込む場合は `injectStyles: false` と `@kubohiroya/turbowarp-document-editor/style.css` を使用できます。ダイアログはScratch GUIのモーダルと同じ形にしています。見出し帯はモーダルの見出し色で、題名を中央に置き、右端に丸いアイコンボタン（全画面化と、唯一の閉じる操作である×。Escも×と同じ）を並べます。枠は4pxの半透明の縁と.5remの角丸で、下部の操作列はキャンセルを左、主操作を右に置きます。配色はGUIのテーマが与えるカスタムプロパティ（`--ui-modal-background`、`--ui-modal-foreground`、`--ui-modal-header-background`、`--ui-modal-header-foreground`、`--ui-modal-overlay`、`--ui-white-transparent`、`--ui-black-transparent`、`--input-background`、`--ui-secondary`、`--link-color`、`--looks-secondary`）を参照し、light・dark・autoに追従します。これらを設定しないホストでは、フォールバックとしてGUIの既定のライト配色で表示します。この規則はパッケージ自身のスタイルシートに持ち、TurboWarp Plus Editorには依存しません。Webpack 4では `@kubohiroya/turbowarp-document-editor/webpack4` の `withDocumentEditorWebpack4(config)` でサブパスの解決とホストのBabel対象を追加します。
+スタイルはマウント時に一度挿入します。ホストがCSSを別途読み込む場合は `injectStyles: false` と `@kubohiroya/turbowarp-plus-editor-document-editor/style.css` を使用できます。ダイアログはScratch GUIのモーダルと同じ形にしています。見出し帯はモーダルの見出し色で、題名を中央に置き、右端に丸いアイコンボタン（全画面化と、唯一の閉じる操作である×。Escも×と同じ）を並べます。枠は4pxの半透明の縁と.5remの角丸で、下部の操作列はキャンセルを左、主操作を右に置きます。配色はGUIのテーマが与えるカスタムプロパティ（`--ui-modal-background`、`--ui-modal-foreground`、`--ui-modal-header-background`、`--ui-modal-header-foreground`、`--ui-modal-overlay`、`--ui-white-transparent`、`--ui-black-transparent`、`--input-background`、`--ui-secondary`、`--link-color`、`--looks-secondary`）を参照し、light・dark・autoに追従します。これらを設定しないホストでは、フォールバックとしてGUIの既定のライト配色で表示します。この規則はパッケージ自身のスタイルシートに持ち、TurboWarp Plus Editorには依存しません。Webpack 4では `@kubohiroya/turbowarp-plus-editor-document-editor/webpack4` の `withDocumentEditorWebpack4(config)` でサブパスの解決とホストのBabel対象を追加します。
 
 ### YAML プレビューの位置指定
 
@@ -47,9 +49,9 @@ const editor = mountDocumentEditor({
 ### 分割パネル・YAML の受け渡し・外部 YAML ファイル
 
 - `openPanel(request)`（`mountDocumentEditor` のオプション）: ホストが渡すと、YAML 文書をモーダルのダイアログではなく、ホストのドック（Dockview など）のパネルとして開きます。`request` は文書の `reference`・`filename`・`mount(element, close)` を持ち、パネルを開けたら `true` を返します。
-- `projectTransfer`（`mountDocumentEditor` のオプション。`copy`・`read`・`drag`・`accepts`・`drop` を持つオブジェクトで、`@kubohiroya/turbowarp-script-transfer` の `createProjectJSONTransfer(window, 'yaml')` が返すもの）: プレビューに「YAML をコピー／ドラッグ」と「YAML を貼り付け」のボタンを加え、ドロップされた YAML も受け取ります。OS のクリップボードとドラッグのデータを使うので、ウィンドウ同士がオリジンを共有しない TurboWarp Plus Desktop のようなホスト向けです。
+- `projectTransfer`（`mountDocumentEditor` のオプション。`copy`・`read`・`drag`・`accepts`・`drop` を持つオブジェクトで、`@kubohiroya/turbowarp-plus-editor-script-transfer` の `createProjectJSONTransfer(window, 'yaml')` が返すもの）: プレビューに「YAML をコピー／ドラッグ」と「YAML を貼り付け」のボタンを加え、ドロップされた YAML も受け取ります。OS のクリップボードとドラッグのデータを使うので、ウィンドウ同士がオリジンを共有しない TurboWarp Plus Desktop のようなホスト向けです。
 - `createExternalYamlMenuAction({vm, port, locale, openPanel, document})`: `{label, open}` を返します。作品の外にある YAML ファイルをパネルで開き、そのファイルへ保存するメニュー項目「外部YAMLファイルを開く…」です。ホストが `port`（`open()`・`save(id, revision, source)`・`close(id)`）を渡します。保存前に YAML を検査し、古い下書きは拒み、ファイルの BOM と CRLF 改行は保ちます。`openPanel` が必要で、ドックがないときはファイルを閉じてエラーを表示します。
-- `focusDocumentReference({vm, registry, readReference, reference})`（`@kubohiroya/turbowarp-document-editor/focus-document`）: 文書の参照を持つハットのあるスプライト（またはステージ）を選び、`{targetId, rootId}` を返します。見つからなければ `null` です。
+- `focusDocumentReference({vm, registry, readReference, reference})`（`@kubohiroya/turbowarp-plus-editor-document-editor/focus-document`）: 文書の参照を持つハットのあるスプライト（またはステージ）を選び、`{targetId, rootId}` を返します。見つからなければ `null` です。
 
 ## 保存と変換
 
@@ -60,7 +62,7 @@ HTTPS文書はプレビュー時に取得し、保存時は検証した候補を
 ## 外部エディタ連携
 
 ```sh
-npx @kubohiroya/turbowarp-document-editor --site-dir /absolute/path/to/built-gui [--data-dir DIR] [--port PORT]
+npx @kubohiroya/turbowarp-plus-editor-document-editor --site-dir /absolute/path/to/built-gui [--data-dir DIR] [--port PORT]
 ```
 
 `--data-dir` は作業コピーと専用の VSCode プロファイルを置く場所です（中に新しい `twpe-yaml-*` フォルダーを作ります。省略するとシステムの一時ディレクトリで、配信サイトの外でなければなりません）。`--port` はローカルのポート（0〜65535）で、省略すると OS が選びます。起動すると URL・作業コピーのフォルダー・VSCode プロファイルのフォルダーを表示し、Ctrl-C で止まります。`startDocumentEditorHost` を直接呼ぶ場合は、`launchEditor` で VSCode の起動を差し替えることもできます。
