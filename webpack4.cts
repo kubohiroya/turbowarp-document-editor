@@ -51,7 +51,7 @@ function withDocumentEditorWebpack4(config: WebpackConfig | WebpackConfig[]): We
     return {...config,
         module: {...config.module, rules: (config.module?.rules || []).map(adaptRule)},
         resolve: {...config.resolve, symlinks: true, alias: {...config.resolve?.alias,
-            '@kubohiroya/turbowarp-document-editor$': path.join(__dirname, 'src/index.js'),
+            '@kubohiroya/turbowarp-plus-editor-document-editor$': path.join(__dirname, 'src/index.js'),
             [`${source}/protocol$`]: publicEntry(sourceRoot, './protocol'),
             [`${documents}/composition$`]: publicEntry(documentsRoot, './composition'),
             [`${documents}/document-source$`]: publicEntry(documentsRoot, './document-source'),
