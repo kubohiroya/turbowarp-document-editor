@@ -4,7 +4,7 @@ import type {Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import type {HostObject} from '../src/types.ts';
 declare global {
- interface Window {fixture: HostObject; ui: HostObject; fixtureReady: boolean; download?: unknown; replaceProject(): void; oldPreparation: () => void;}
+ interface Window {fixture: HostObject; ui: HostObject; fixtureReady: boolean; download?: unknown; replaceProject(): void; oldPreparation: () => void; withoutCompanion?: boolean;}
 }
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -35,7 +35,7 @@ const batchCapability={kind:'schema-blocks:project',label:'Project script blocks
 state.unregisterNotes=registry.register({id:'notes',hatOpcodes:['notes_embeddedYaml'],list:()=>[{documentId:'one',filename:'settings.yml',format:'yaml',docsURL:'https://example.test/dsl/notes',activeRepresentation:state.activeKind||'source',representations:state.withoutRepresentations?[]:[{kind:'yaml-blocks',label:'YAMLブロック',fromSource:true,toSource:true,fromRepresentations:state.allowCross?['yaml-blocks','schema-blocks']:['yaml-blocks']},{kind:'schema-blocks',label:'Owner schema label',fromSource:!state.crossOnly,toSource:true,fromRepresentations:state.allowCross?['schema-blocks','yaml-blocks']:['schema-blocks']},...(state.batchAvailable?[batchCapability]:[])],schema:{id:state.schemaId||'urn:test:notes-schema',schema:{type:'object',properties:{theme:{type:'string'}}}}},{documentId:'two',filename:'settings.yml',format:'yaml',...(state.batchAvailable?{representations:[batchCapability]}:{})}],open:id=>{if(state.refuseOpen)throw new Error(state.refuseOpen);return openDocument('notes',id)}});
 registry.register({id:'preferences',hatOpcodes:['preferences_embeddedYaml'],list:()=>[{documentId:'one',filename:'settings.yml',format:'json'}],open:id=>openDocument('preferences',id)});
 let nextId=0;
-const fetcher=async(route,options)=>{state.calls.push({route,method:options.method||'GET',headers:options.headers,...(options.body?{body:JSON.parse(options.body)}:{})});const json=value=>new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}});if(route.endsWith('/config'))return json({available:true,token:'fixture-token',maxSourceBytes:4194304});if(options.method==='POST'&&state.launchFailure)return new Response(JSON.stringify({error:'VSCode could not be started. Your working YAML file was retained.',code:'EDITOR_LAUNCH_FAILED'}),{status:503,headers:{'Content-Type':'application/json'}});if(options.method==='POST'&&!route.endsWith('/sessions')){const id=route.split('/').at(-1);if(state.failReopen)throw Error('VSCode launch failed');return json({id,opened:true})}if(options.method==='POST'){const id='session-'+(++nextId);state.sessions[id]={source:JSON.parse(options.body).source,closed:false};if(state.delayPost)return new Promise(resolve=>state.resolvePost=()=>resolve(json({id,revision:1,opened:true})));return json({id,revision:1,opened:true})}const id=route.split('/').at(-1);if(options.method==='DELETE'){state.sessions[id].closed=true;return json({closed:true})}if(state.delayed)return new Promise(resolve=>state.resolveSaved=()=>resolve(json({id,revision:2,source:state.sessions[id].source})));return json({id,revision:2,source:state.sessions[id].source})};
+const fetcher=async(route,options)=>{state.calls.push({route,method:options.method||'GET',headers:options.headers,...(options.body?{body:JSON.parse(options.body)}:{})});const json=value=>new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}});if(route.endsWith('/config')&&window.withoutCompanion)throw Error('No companion');if(route.endsWith('/config'))return json({available:true,token:'fixture-token',maxSourceBytes:4194304});if(options.method==='POST'&&state.launchFailure)return new Response(JSON.stringify({error:'VSCode could not be started. Your working YAML file was retained.',code:'EDITOR_LAUNCH_FAILED'}),{status:503,headers:{'Content-Type':'application/json'}});if(options.method==='POST'&&!route.endsWith('/sessions')){const id=route.split('/').at(-1);if(state.failReopen)throw Error('VSCode launch failed');return json({id,opened:true})}if(options.method==='POST'){const id='session-'+(++nextId);state.sessions[id]={source:JSON.parse(options.body).source,closed:false};if(state.delayPost)return new Promise(resolve=>state.resolvePost=()=>resolve(json({id,revision:1,opened:true})));return json({id,revision:1,opened:true})}const id=route.split('/').at(-1);if(options.method==='DELETE'){state.sessions[id].closed=true;return json({closed:true})}if(state.delayed)return new Promise(resolve=>state.resolveSaved=()=>resolve(json({id,revision:2,source:state.sessions[id].source})));return json({id,revision:2,source:state.sessions[id].source})};
 window.ui=mountYamlEditor({registry,vm,fetch:fetcher,download:async(blob,name)=>{state.download={source:await blob.text(),name}}});state.setRemote=source=>{state.sessions[window.ui.getState().session.id].source=source};state.setReference=(id,reference)=>{references[id]=reference;window.ui.refresh()};window.replaceProject=()=>{state.generation++;emit(listeners,'RUNTIME_DISPOSED');emit(listeners,'PROJECT_LOADED');emit(vmListeners,'PROJECT_LOADED')};state.mountDocked=async()=>{window.ui.dispose();const element=document.createElement('section');document.body.append(element);window.ui=mountYamlEditor({registry,vm,fetch:fetcher},{element,close(){element.remove()}});await window.ui.ready;await window.ui.open({providerId:'notes',documentId:'one'});};await window.ui.ready;window.fixtureReady=true;
 </script></body></html>`;
 
@@ -334,8 +334,7 @@ const dialog = (page: Page) =>
   page.getByRole("dialog", { name: "データソース", exact: true });
 const footerSave = (page: Page) =>
   dialog(page).getByRole("button", {
-    name: "表示されている形式に変換して検証・保存",
-    exact: true,
+    name: /^(?:検証して保存|.+表示に切り替える)$/u,
   });
 const cancel = (page: Page) =>
   dialog(page).getByRole("button", { name: "キャンセル", exact: true });
@@ -355,21 +354,26 @@ async function assertNoDownload(page: Page) {
   );
   assert.equal(await page.evaluate(() => window.fixture.download), undefined);
 }
+async function showDetails(page: Page) {
+  const details = page.getByRole("button", { name: "詳細", exact: true });
+  if (await details.isVisible() && await details.getAttribute("aria-expanded") === "false") await details.click();
+}
 async function selectConversion(page: Page) {
+  await showDetails(page);
   await page
-    .getByRole("tab", { name: "YAMLブロック", exact: true })
+    .getByRole("tab", { name: "YAML構造表示", exact: true })
     .click();
 }
 const confirmation = (page: Page) =>
   page.getByRole("dialog", { name: "確認", exact: true });
 async function confirmConversion(page: Page) {
   await confirmation(page)
-    .getByRole("button", { name: "変換する", exact: true })
+    .getByRole("button", { name: "切り替える", exact: true })
     .click();
 }
+/** Switching the view of unchanged content needs no confirmation. */
 async function saveConversion(page: Page) {
   await footerSave(page).click();
-  await confirmConversion(page);
 }
 
 
@@ -396,7 +400,7 @@ test("the chooser has accessible X and bottom-right Cancel/Save, with no legacy 
       .getByRole("button")
       .allTextContents()
       .then((labels: any) => labels.join(",")),
-    "キャンセル,表示されている形式に変換して検証・保存",
+    "キャンセル,検証して保存",
   );
   assert.deepEqual(
     await dialog(page).locator(".twpe-yaml-footer button").evaluateAll((nodes) =>
@@ -493,7 +497,7 @@ test("selecting a conversion only stages a request and Cancel/X discard without 
     await open(page);
     assert.equal(
       await page
-        .getByRole("tab", { name: "YAMLテキスト", exact: true })
+        .getByRole("tab", { name: "YAML表示", exact: true })
         .getAttribute("aria-selected"),
       "true",
     );
@@ -510,9 +514,10 @@ test("external Save reads the latest workcopy, commits once to the Editor and cl
     await page.evaluate(() => window.fixture.docs["notes:one"]),
     "theme: light",
   );
+  await showDetails(page);
   assert.equal(
     await page
-      .getByRole("tab", { name: "YAMLブロック", exact: true })
+      .getByRole("tab", { name: "YAML構造表示", exact: true })
       .isDisabled(),
     true,
   );
@@ -1095,7 +1100,7 @@ test("script data tabs mark the saved format without a separate note", async () 
       await open(page);
       const current = dialog(page);
       assert.deepEqual(await current.getByRole("tab").allTextContents(),
-        ["YAMLテキスト", "YAMLブロック", "台本ブロック"]);
+        ["YAML表示", "ブロック表示"]);
       assert.equal(await current.locator(".twpe-yaml-title-filename").textContent(), "settings.yml");
       assert.equal(await current.locator(".twpe-yaml-title-format").count(), 0);
       assert.equal(await current.locator(".twpe-yaml-actions button").count(), 0);
@@ -1116,7 +1121,7 @@ test("script data tabs mark the saved format without a separate note", async () 
       // The tabs follow the header band with only the body padding between them.
       assert(positions.titleToTabs >= 0 && positions.titleToTabs <= 16);
       assert(positions.chooserAtLeft && positions.chooserBelowPanel);
-      const savedTab = current.getByRole("tab", {name: "YAMLテキスト", exact: true});
+      const savedTab = current.getByRole("tab", {name: "YAML表示", exact: true});
       assert.equal(await savedTab.locator(".twpe-yaml-saved-format[aria-hidden=true]").count(), 1);
       assert.equal(await savedTab.getAttribute("title"), "保存済み");
       assert.equal(await savedTab.getAttribute("aria-description"), "保存済み");
@@ -1151,8 +1156,8 @@ test("script data tabs mark the saved format without a separate note", async () 
       assert(layout.topInset >= 10 && layout.topInset <= 14);
       await selectConversion(page);
       assert.equal(await savedTab.locator(".twpe-yaml-saved-format").count(), 1);
-      assert.equal(await current.getByRole("tab", {name: "YAMLブロック", exact: true}).locator(".twpe-yaml-saved-format").count(), 0);
-      assert.equal(await panel.getByText("このタブで表示されている形式に変換して保存できます", {exact: true}).isVisible(), true);
+      assert.equal(await current.getByRole("tab", {name: "YAML構造表示", exact: true}).locator(".twpe-yaml-saved-format").count(), 0);
+      assert.equal(await panel.getByText("プレビューです。下のボタンを押すと、この表示に切り替わります", {exact: true}).isVisible(), true);
       assert.equal(await panel.getByText("💽=保存済み形式", {exact: true}).count(), 0);
       assert.equal(await edit.isVisible(), false);
       await cancel(page).click();
@@ -1212,36 +1217,42 @@ test("English script data labels retain the same tab-local actions", async () =>
     const current = page.getByRole("dialog", {name: "Data source", exact: true});
     await current.waitFor();
     assert.deepEqual(await current.getByRole("tab").allTextContents(),
-      ["YAML text", "YAML blocks", "Script blocks"]);
-    assert.equal(await current.getByRole("tab", {name: "YAML text", exact: true}).getAttribute("title"), "Saved");
-    assert.equal(await current.getByRole("tab", {name: "YAML text", exact: true}).getAttribute("aria-description"), "Saved");
+      ["YAML view", "Block view"]);
+    assert.equal(await current.getByRole("tab", {name: "YAML view", exact: true}).getAttribute("title"), "Saved");
+    assert.equal(await current.getByRole("tab", {name: "YAML view", exact: true}).getAttribute("aria-description"), "Saved");
     assert.equal(await current.getByRole("tabpanel").locator(".twpe-yaml-format-note").isHidden(), true);
     assert.equal(await current.getByRole("button", {name: "Edit in external editor", exact: true}).isVisible(), true);
-    await current.getByRole("tab", {name: "YAML blocks", exact: true}).click();
-    assert.equal(await current.getByText("You can convert to the format shown in this tab and save it.", {exact: true}).isVisible(), true);
+    await current.getByRole("button", {name: "Details", exact: true}).click();
+    assert.deepEqual(await current.getByRole("tab").allTextContents(),
+      ["YAML view", "Block view", "YAML structure view"]);
+    await current.getByRole("tab", {name: "YAML structure view", exact: true}).click();
+    assert.equal(await current.getByText("This is a preview. Use the button below to switch to this view.", {exact: true}).isVisible(), true);
     assert.equal(await current.locator(".twpe-yaml-external-edit").isHidden(), true);
-    await current.getByRole("button", {name: "Convert, validate and save the displayed format", exact: true}).click();
-    const confirm = page.getByRole("dialog", {name: "Confirm", exact: true});
-    await confirm.waitFor();
-    assert.deepEqual(await confirm.locator(".twpe-yaml-footer button:not([hidden])").allTextContents(), ["Cancel", "Convert"]);
-    assert.equal(await confirm.getByRole("button", {name: "Close", exact: true}).isVisible(), true);
-    await confirm.getByRole("button", {name: "Cancel", exact: true}).click();
+    assert.equal(await current.getByRole("button", {name: "Switch to YAML structure view", exact: true}).isVisible(), true);
     await current.getByRole("button", {name: "Cancel", exact: true}).click();
   } finally {await page.close();}
 });
 
-test("three accessible tabs mark the saved format, select by keyboard and confirm only on Save", async () => {
+test("accessible views mark the saved one, select by keyboard and switch unchanged content in one step", async () => {
   const page = await browser.newPage();
   await readyPage(page);
   await open(page);
   assert.deepEqual(await dialog(page).getByRole("tab").allTextContents(), [
-    "YAMLテキスト",
-    "YAMLブロック",
-    "台本ブロック",
+    "YAML表示",
+    "ブロック表示",
+  ]);
+  const details = dialog(page).getByRole("button", { name: "詳細", exact: true });
+  assert.equal(await details.getAttribute("aria-expanded"), "false");
+  await details.click();
+  assert.equal(await details.getAttribute("aria-expanded"), "true");
+  assert.deepEqual(await dialog(page).getByRole("tab").allTextContents(), [
+    "YAML表示",
+    "ブロック表示",
+    "YAML構造表示",
   ]);
   assert.equal(
     await dialog(page)
-      .getByRole("tab", { name: "YAMLテキスト", exact: true })
+      .getByRole("tab", { name: "YAML表示", exact: true })
       .getAttribute("aria-selected"),
     "true",
   );
@@ -1249,19 +1260,19 @@ test("three accessible tabs mark the saved format, select by keyboard and confir
     await dialog(page).locator("[role=status]").first().isVisible(),
     false,
   );
-  const raw = page.getByRole("tab", { name: "YAMLテキスト", exact: true });
+  const raw = page.getByRole("tab", { name: "YAML表示", exact: true });
   await raw.focus();
   await page.keyboard.press("ArrowRight");
   assert.equal(
     await page
-      .getByRole("tab", { name: "YAMLブロック", exact: true })
+      .getByRole("tab", { name: "ブロック表示", exact: true })
       .getAttribute("aria-selected"),
     "true",
   );
   await page.keyboard.press("End");
   assert.equal(
     await page
-      .getByRole("tab", { name: "台本ブロック", exact: true })
+      .getByRole("tab", { name: "YAML構造表示", exact: true })
       .getAttribute("aria-selected"),
     "true",
   );
@@ -1277,64 +1288,28 @@ test("three accessible tabs mark the saved format, select by keyboard and confir
     await page.locator("[data-fixture-preview-kind=yaml-blocks]").isVisible(),
     true,
   );
-  await footerSave(page).click();
-  await confirmation(page).waitFor();
   assert.equal(
     await page.evaluate(
       () => window.fixture.calls.filter((c: any) => typeof c === "string").length,
     ),
     0,
   );
-  assert.match(await confirmation(page).getAttribute("aria-describedby").then((id) =>
-    page.locator(`[id="${id}"]`).textContent()) || "", /形式に変換しますか？$/u);
-  assert.deepEqual(
-    await confirmation(page).locator(".twpe-yaml-footer button:not([hidden])").evaluateAll((nodes) =>
-      nodes.map((node) => [node.textContent, (node as HTMLElement).dataset.dialogAction])),
-    [["キャンセル", "cancel"], ["変換する", "confirm"]],
-  );
-  await confirmation(page)
-    .getByRole("button", { name: "閉じる", exact: true })
-    .click();
-  assert.equal(await confirmation(page).isVisible(), false);
-  assert.equal(await dialog(page).isVisible(), true);
-  await footerSave(page).click();
-  await confirmation(page).waitFor();
-  await confirmation(page)
-    .getByRole("button", { name: "キャンセル", exact: true })
-    .click();
-  assert.equal(await dialog(page).isVisible(), true);
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "YAMLブロック", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await footerSave(page).click();
-  await confirmation(page).waitFor();
-  await page.keyboard.press("Escape");
-  assert.equal(await dialog(page).isVisible(), true);
-  assert.equal(await confirmation(page).isVisible(), false);
-  assert.equal(
-    await page.evaluate(
-      () => window.fixture.calls.filter((c: any) => typeof c === "string").length,
-    ),
-    0,
-  );
+  assert.equal(await footerSave(page).textContent(), "YAML構造表示に切り替える");
   await saveConversion(page);
   await closed(page);
   await open(page);
-  assert.equal(await page.getByRole("tab", {name: "YAMLブロック", exact: true}).locator(".twpe-yaml-saved-format").count(), 1);
-  assert.equal(await page.getByRole("tab", {name: "YAMLテキスト", exact: true}).getAttribute("aria-description"), null);
+  assert.equal(await page.getByRole("tab", {name: "YAML構造表示", exact: true}).locator(".twpe-yaml-saved-format").count(), 1);
+  assert.equal(await page.getByRole("tab", {name: "YAML表示", exact: true}).getAttribute("aria-description"), null);
   assert.equal(await dialog(page).locator(".twpe-yaml-saved-format").count(), 1);
   assert.equal(
     await page
-      .getByRole("tab", { name: "YAMLブロック", exact: true })
+      .getByRole("tab", { name: "YAML構造表示", exact: true })
       .getAttribute("aria-selected"),
     "true",
   );
   assert.equal(
     await page
-      .getByRole("tab", { name: "台本ブロック", exact: true })
+      .getByRole("tab", { name: "ブロック表示", exact: true })
       .isDisabled(),
     true,
   );
@@ -1348,11 +1323,11 @@ test("three accessible tabs mark the saved format, select by keyboard and confir
   await open(page);
   assert.equal(
     await page
-      .getByRole("tab", { name: "台本ブロック", exact: true })
+      .getByRole("tab", { name: "ブロック表示", exact: true })
       .isEnabled(),
     true,
   );
-  await page.getByRole("tab", { name: "台本ブロック", exact: true }).click();
+  await page.getByRole("tab", { name: "ブロック表示", exact: true }).click();
   await saveConversion(page);
   await page.waitForFunction(() => !window.ui.getState().pending);
   assert.equal(
@@ -1372,7 +1347,7 @@ test("three accessible tabs mark the saved format, select by keyboard and confir
   await open(page);
   assert.equal(
     await page
-      .getByRole("tab", { name: "台本ブロック", exact: true })
+      .getByRole("tab", { name: "ブロック表示", exact: true })
       .getAttribute("aria-selected"),
     "true",
   );
@@ -1382,6 +1357,97 @@ test("three accessible tabs mark the saved format, select by keyboard and confir
   await assertNoDownload(page);
   await page.close();
 });
+test("switching away from edited blocks asks before applying them and can be cancelled", async () => {
+  const page = await browser.newPage();
+  await readyPage(page);
+  await page.evaluate(() => {
+    window.fixture.activeKind = "schema-blocks";
+    window.fixture.blocksSource = window.fixture.previewSource = "theme: edited blocks";
+    window.ui.refresh();
+  });
+  await open(page);
+  await page.getByRole("tab", { name: "YAML表示", exact: true }).click();
+  await page.waitForFunction(() => window.ui.getState().previewKind === "source");
+  for (const dismiss of ["cancel", "close", "Escape"]) {
+    await footerSave(page).click();
+    await confirmation(page).getByText("ブロックでの変更を文書に反映して、YAML表示に切り替えますか？", { exact: true }).waitFor();
+    assert.deepEqual(
+      await confirmation(page).locator(".twpe-yaml-footer button:not([hidden])").evaluateAll((nodes) =>
+        nodes.map((node) => [node.textContent, (node as HTMLElement).dataset.dialogAction])),
+      [["キャンセル", "cancel"], ["切り替える", "confirm"]],
+    );
+    if (dismiss === "Escape") await page.keyboard.press("Escape");
+    else await confirmation(page)
+      .getByRole("button", { name: dismiss === "close" ? "閉じる" : "キャンセル", exact: true }).click();
+    assert.equal(await confirmation(page).isVisible(), false);
+    assert.equal(await dialog(page).isVisible(), true);
+    assert.deepEqual(await ownerCalls(page), []);
+  }
+  await footerSave(page).click();
+  await confirmConversion(page);
+  await closed(page);
+  assert.deepEqual(await page.evaluate(() => window.fixture.lastRepresentationRequest),
+    { kind: "schema-blocks", direction: "to-source" });
+  await page.close();
+});
+
+test("the hat names the current view and follows a change of it", async () => {
+  for (const [language, source, blocks, plain] of [
+    ["ja", /^YAML表示中。/u, /^ブロック表示中。/u, "文書を確認・編集"],
+    ["en", /^Shown in YAML view\./u, /^Shown in Block view\./u, "View or edit document"],
+  ] as const) {
+    const page = await browser.newPage();
+    await readyPage(page, language);
+    assert.match(await icon(page).getAttribute("aria-label") || "", source);
+    // A document with a single view has nothing to switch.
+    assert.equal(await icon(page, "hat-pref").getAttribute("aria-label"), plain);
+    await icon(page).focus();
+    await page.evaluate(() => { window.fixture.activeKind = "schema-blocks"; window.ui.refresh(); });
+    await page.waitForFunction((pattern) =>
+      new RegExp(pattern, "u").test(document.getElementById("hat-icon")!.getAttribute("aria-label")!), blocks.source);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "hat-icon");
+    await page.keyboard.press("Enter");
+    await page.locator(".twpe-yaml-dialog").first().waitFor();
+    await page.close();
+  }
+});
+
+test("a disabled external editor button says why", async () => {
+  const page = await browser.newPage();
+  await readyPage(page);
+  const edit = page.locator(".twpe-yaml-external-edit"), hint = page.locator(".twpe-yaml-external-hint");
+  await open(page);
+  assert.equal(await edit.isEnabled(), true);
+  assert.equal(await hint.isHidden(), true);
+  await cancel(page).click();
+  // A saved block view must become source text before a text editor can take it.
+  await page.evaluate(() => { window.fixture.activeKind = "schema-blocks"; window.ui.refresh(); });
+  await open(page);
+  await page.getByRole("tab", { name: "YAML表示", exact: true }).click();
+  assert.equal(await edit.isDisabled(), true);
+  assert.equal(await hint.textContent(), "外部エディタで編集するには、先にYAML表示に切り替えてください。");
+  assert.equal(await edit.getAttribute("aria-describedby"), await hint.getAttribute("id"));
+  await saveConversion(page);
+  await closed(page);
+  await open(page);
+  assert.equal(await edit.isEnabled(), true);
+  assert.equal(await hint.isHidden(), true);
+  await page.close();
+
+  const alone = await browser.newPage();
+  await alone.addInitScript(() => { window.withoutCompanion = true; });
+  await readyPage(alone);
+  await open(alone);
+  assert.equal(await alone.locator(".twpe-yaml-external-edit").isDisabled(), true);
+  assert.equal(await alone.locator(".twpe-yaml-external-hint").textContent(),
+    "外部エディタでの編集は、手元のPCでローカル連携を起動し、そこから開いたエディターで使えます。");
+  assert.equal(await alone.locator(".twpe-yaml-external-hint").evaluate((node) => {
+    const a = node.getBoundingClientRect(), b = node.previousElementSibling!.previousElementSibling!.getBoundingClientRect();
+    return a.height > 0 && a.top >= b.bottom && a.left >= b.left - 1;
+  }), true);
+  await alone.close();
+});
+
 test("a cancelled older preparation cannot reset the conversion guard of a newer Save", async () => {
   const page = await browser.newPage();
   await readyPage(page);
@@ -1435,6 +1501,7 @@ test("tab previews display only the selected owner model and ignore an older asy
   const page = await browser.newPage();
   await readyPage(page);
   await open(page);
+  await showDetails(page);
   await page.waitForFunction(
     () => window.ui.getState().previewKind === "source",
   );
@@ -1446,13 +1513,13 @@ test("tab previews display only the selected owner model and ignore an older asy
   );
   assert.equal(
     await page
-      .getByRole("tab", { name: "YAMLテキスト", exact: true })
+      .getByRole("tab", { name: "YAML表示", exact: true })
       .getAttribute("title"),
     "保存済み",
   );
   await page.evaluate(() => (window.fixture.delayPreviewKind = "yaml-blocks"));
   await page
-    .getByRole("tab", { name: "YAMLブロック", exact: true })
+    .getByRole("tab", { name: "YAML構造表示", exact: true })
     .click();
   await page.waitForFunction(
     () =>
@@ -1460,7 +1527,7 @@ test("tab previews display only the selected owner model and ignore an older asy
   );
   assert.equal(await footerSave(page).isDisabled(), true);
   assert.equal(await page.locator("#twpe-yaml-preview").isVisible(), false);
-  await page.getByRole("tab", { name: "台本ブロック", exact: true }).click();
+  await page.getByRole("tab", { name: "ブロック表示", exact: true }).click();
   await page.waitForFunction(
     () => window.ui.getState().previewKind === "schema-blocks",
   );
@@ -1493,14 +1560,15 @@ test("an obsolete block rendering is disposed without deleting the new tab previ
   const page = await browser.newPage();
   await readyPage(page);
   await open(page);
+  await showDetails(page);
   await page.evaluate(() => (window.fixture.delayRenderKind = "yaml-blocks"));
   await page
-    .getByRole("tab", { name: "YAMLブロック", exact: true })
+    .getByRole("tab", { name: "YAML構造表示", exact: true })
     .click();
   await page.waitForFunction(
     () => typeof window.fixture.renderResolvers?.["yaml-blocks"] === "function",
   );
-  await page.getByRole("tab", { name: "台本ブロック", exact: true }).click();
+  await page.getByRole("tab", { name: "ブロック表示", exact: true }).click();
   await page.waitForFunction(
     () => window.ui.getState().previewKind === "schema-blocks",
   );
@@ -1535,9 +1603,10 @@ test("preview errors disable Save while Cancel works and returning from VSCode r
   const page = await browser.newPage();
   await readyPage(page);
   await open(page);
+  await showDetails(page);
   await page.evaluate(() => (window.fixture.failPreviewKind = "yaml-blocks"));
   await page
-    .getByRole("tab", { name: "YAMLブロック", exact: true })
+    .getByRole("tab", { name: "YAML構造表示", exact: true })
     .click();
   await dialog(page)
     .getByRole("alert")
@@ -1602,7 +1671,7 @@ test("legacy owners may preview current raw source but cannot show stale canonic
         .getByRole("alert")
         .filter({ hasText: "did not provide a preview" })
         .waitFor();
-      await page.getByRole("tab", { name: "YAMLテキスト", exact: true }).click();
+      await page.getByRole("tab", { name: "YAML表示", exact: true }).click();
       await dialog(page)
         .getByRole("alert")
         .filter({ hasText: "did not provide a preview" })
@@ -1630,6 +1699,7 @@ test("the selected tab and loading state reach a rendering frame before owner co
   const page = await browser.newPage();
   await readyPage(page);
   await open(page);
+  await showDetails(page);
   await page.waitForFunction(
     () => window.ui.getState().previewKind === "source",
   );
@@ -1679,6 +1749,7 @@ test("rapid tab changes skip obsolete owner work before the next frame and cance
   const page = await browser.newPage();
   await readyPage(page);
   await open(page);
+  await showDetails(page);
   await page.waitForFunction(
     () => window.ui.getState().previewKind === "source",
   );
@@ -1850,9 +1921,9 @@ test("the conversion split button keeps the primary action local and confirms th
       await page.evaluate(() => { window.fixture.batchAvailable = true; });
       await open(page);
       const root = dialog(page);
-      assert.equal(await root.getByRole("tab").count(), 3);
-      await root.getByRole("tab", {name: "台本ブロック", exact: true}).click();
-      const scope = root.getByRole("button", {name: "変換する範囲を選択"});
+      assert.equal(await root.getByRole("tab").count(), 2);
+      await root.getByRole("tab", {name: "ブロック表示", exact: true}).click();
+      const scope = root.getByRole("button", {name: "切り替える範囲を選択"});
       await scope.waitFor();
       await page.waitForFunction(() => !(document.querySelector(".twpe-yaml-conversion-scope") as HTMLButtonElement).disabled);
       const primary = footerSave(page);
@@ -1860,7 +1931,7 @@ test("the conversion split button keeps the primary action local and confirms th
       assert.ok(primaryBox && scopeBox && scopeBox.x > primaryBox.x);
       await scope.focus();
       await page.keyboard.press("ArrowDown");
-      const project = root.getByRole("menuitem", {name: "このプロジェクト内の2個のYAMLファイルをまとめて変換"});
+      const project = root.getByRole("menuitem", {name: "このプロジェクト内の2個のYAMLファイルをまとめて切り替える"});
       await project.waitFor();
       assert.equal(await scope.getAttribute("aria-expanded"), "true");
       await page.keyboard.press("Escape");
@@ -1870,12 +1941,11 @@ test("the conversion split button keeps the primary action local and confirms th
       if (batch) {
         await scope.click();
         await project.click();
-        await confirmation(page).getByText("このプロジェクト内の2個のYAMLファイルを台本ブロック形式に変換しますか？").waitFor();
+        await confirmation(page).getByText("このプロジェクト内の2個のYAMLファイルを、まとめてブロック表示に切り替えますか？").waitFor();
       } else {
         await primary.click();
-        await confirmation(page).getByText("台本ブロック形式に変換しますか？", {exact: true}).waitFor();
       }
-      await confirmation(page).getByRole("button", {name: "変換する", exact: true}).click();
+      if (batch) await confirmConversion(page);
       await closed(page);
       assert.deepEqual(await page.evaluate(() => window.fixture.lastRepresentationRequest), {
         kind: batch ? "schema-blocks:project" : "schema-blocks",

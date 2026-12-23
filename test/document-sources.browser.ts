@@ -114,7 +114,7 @@ test('test-only owner: URL preview/cancel/save, fresh reload and embedded import
             remote = source(30);
             await open();
             assert.equal(await yamlText().inputValue(), remote);
-            assert.equal(await page.getByRole('tab', {name: 'YAMLブロック', exact: true}).isDisabled(), true);
+            assert.equal(await page.getByRole('tab', {name: 'YAML構造表示', exact: true}).isDisabled(), true);
             assert.equal(await page.getByRole('button', {name: '外部エディタで編集'}).isDisabled(), true);
             if (evidence) {await fs.mkdir(evidence, {recursive: true}); await page.screenshot({path: path.join(evidence, 'url-source-preview.png')});}
         });
@@ -129,7 +129,7 @@ test('test-only owner: URL preview/cancel/save, fresh reload and embedded import
             assert.equal(saved.project.extensionStorage.twpesourcefixture.documents.settings, remote);
             assert.deepEqual(saved.project.extensionStorage.unrelated, {keep: 'unchanged'});
             assert.deepEqual(saved.project.targets, project.targets);
-            await open(); assert.equal(await page.getByRole('tab', {name: 'YAMLブロック', exact: true}).isEnabled(), true);
+            await open(); assert.equal(await page.getByRole('tab', {name: 'YAML構造表示', exact: true}).isEnabled(), true);
         });
 
         await t.test('an invalid URL source shows an error, keeps Save disabled and leaves the project unchanged', async () => {

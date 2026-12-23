@@ -4,9 +4,9 @@ import {bindBlockEditorIcon} from '@kubohiroya/turbowarp-extension-data-editor/t
 import {registerEmbeddedYamlRootHatShape, type EmbeddedYamlRootShapeHost} from '@kubohiroya/turbowarp-document-data/document-source';
 import {attachDocumentWorkspacePatch} from './workspace-patch.ts';
 
-export function attachEmbeddedYamlHat({vm, registry, readReference, window: win, getScratch, label, canOpen, onOpen, onError = console.error}: {vm: HostObject; registry: DocumentRegistry; readReference: (block: HostObject, target?: HostObject) => DocumentReference; window: Window; getScratch: () => ScratchHost | undefined; label: string; canOpen: () => boolean; onOpen: (anchor: {element: HTMLElement | SVGElement; blockId: string; targetId: string; reference?: DocumentReference; error?: unknown}) => void; onError?: (error: unknown) => void}) {
+export function attachEmbeddedYamlHat({vm, registry, readReference, window: win, getScratch, label, canOpen, onOpen, onError = console.error}: {vm: HostObject; registry: DocumentRegistry; readReference: (block: HostObject, target?: HostObject) => DocumentReference; window: Window; getScratch: () => ScratchHost | undefined; label: string | ((reference?: DocumentReference) => string); canOpen: () => boolean; onOpen: (anchor: {element: HTMLElement | SVGElement; blockId: string; targetId: string; reference?: DocumentReference; error?: unknown}) => void; onError?: (error: unknown) => void}) {
     let disposed = false, blocks: HostObject | null = null, workspace: HostObject | null = null, resolving = false, queued: number | null = null, poll: number | null = null;
-    const decorations = new Map<string, {field: HostObject; target: HostObject; cleanup(): void}>();
+    const decorations = new Map<string, {field: HostObject; target: HostObject; label: string; cleanup(): void}>();
     let detachWorkspacePatch: (() => void) | null = null;
     const removeDecorations = () => {
         for (const decoration of decorations.values()) decoration.cleanup();
@@ -26,6 +26,13 @@ export function attachEmbeddedYamlHat({vm, registry, readReference, window: win,
         } catch { return false; }
     };
     const disabled = (block: HostObject, target: HostObject) => String(!canOpen() || !listed(block, target));
+    // A label may name the current view of the document, so it can change while the hat stays in place.
+    const labelOf = (block: HostObject, target: HostObject) => {
+        if (typeof label === 'string') return label;
+        let reference: DocumentReference | undefined;
+        try { reference = readReference(block, target); } catch { /* The host names an unreadable reference. */ }
+        return label(reference);
+    };
     function refreshDecorations() {
         if (disposed || !workspace || !blocks) return;
         const seen = new Set();
@@ -36,16 +43,22 @@ export function attachEmbeddedYamlHat({vm, registry, readReference, window: win,
             seen.add(block.id);
             const previous = decorations.get(block.id);
             const target = vm.editingTarget;
+            const currentLabel = labelOf(block, target);
             if (previous && previous.field === field && previous.target === target) {
                 field.fieldGroup_.setAttribute('aria-disabled', disabled(block, target));
+                if (previous.label !== currentLabel) {
+                    previous.label = currentLabel;
+                    field.fieldGroup_.setAttribute('aria-label', currentLabel);
+                    field.setTooltip?.(currentLabel);
+                }
                 continue;
             }
             previous?.cleanup();
             const element = field.fieldGroup_;
             const priorDisabled = element.getAttribute('aria-disabled');
             const tooltip = field.imageElement_?.tooltip;
-            field.setTooltip?.(label);
-            const unbind = bindBlockEditorIcon({element, label,
+            field.setTooltip?.(currentLabel);
+            const unbind = bindBlockEditorIcon({element, label: currentLabel,
                 canOpen: () => !disposed && validBlock(block) && vm.editingTarget === target &&
                     !workspace?.isDragging?.() && canOpen(),
                 onOpen: () => {
@@ -55,7 +68,7 @@ export function attachEmbeddedYamlHat({vm, registry, readReference, window: win,
                 }});
             element.setAttribute('data-twpe-yaml-hat-icon', '');
             element.setAttribute('aria-disabled', disabled(block, target));
-            decorations.set(block.id, {field, target, cleanup() {
+            decorations.set(block.id, {field, target, label: currentLabel, cleanup() {
                 unbind(); element.removeAttribute('data-twpe-yaml-hat-icon');
                 if (priorDisabled === null) element.removeAttribute('aria-disabled');
                 else element.setAttribute('aria-disabled', priorDisabled);
