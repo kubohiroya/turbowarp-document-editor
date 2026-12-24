@@ -25,4 +25,11 @@ export interface DocumentEditorHostOptions {
  publicPath?: string;
  editorPath?: string;
 }
+export interface ExternalEditorSessionInput {source: string; sourceName?: string; schema?: unknown; format?: 'yaml' | 'json' | 'text';}
+export interface DocumentEditorSessionsOptions {
+ dataDirectory?: string;
+ launchEditor?: (file: string, profile: LaunchProfile) => unknown;
+ /** Rejects a resolved data directory the owner must not write to. */
+ checkDirectory?: (directory: string) => void;
+}
 export interface CLIOptions {siteDirectory?: string; dataDirectory?: string; port?: number;}

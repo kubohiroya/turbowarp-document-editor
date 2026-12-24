@@ -4,6 +4,7 @@ import { createEmbeddedYamlDocument } from "./document.ts";
 import { renderBlockPreview } from "./block-preview.ts";
 import { focusDocumentReference } from "./focus-document.ts";
 import { canReachCompanion } from "./companion-origin.ts";
+import { createExternalEditorFetch } from "./external-editor.ts";
 import { attachEmbeddedYamlHat } from "./hat-entry.ts";
 import { getYamlEditorProviders } from "./provider-bootstrap.ts";
 import { attachDialogWindow, windowIcon as dialogIcon } from "./dialog-window.ts";
@@ -191,7 +192,8 @@ export function mountYamlEditor({
   registry: registryOption,
   readReference: readReferenceOption,
   document: documentOption,
-  fetch: fetchOption,
+  fetch: hostFetch,
+  externalEditor,
   language,
   openPanel,
   projectTransfer,
@@ -199,6 +201,7 @@ export function mountYamlEditor({
   if (!vm) throw new TypeError("An Editor VM is required.");
   const doc = documentOption || globalThis.document,
     win = doc.defaultView as HostWindow,
+    fetchOption = externalEditor ? createExternalEditorFetch(externalEditor) : hostFetch,
     fetcher = fetchOption || win.fetch.bind(win);
   const providers = getYamlEditorProviders(vm),
     registry = registryOption || providers.registry,
@@ -1233,7 +1236,7 @@ export function mountYamlEditor({
           reference,
           filename: entry.filename,
           mount(element: HTMLElement, close: () => void) {
-            const editor = mountYamlEditor({vm, getScratch, registry, readReference, document: doc, fetch: fetcher, language: locale,
+            const editor = mountYamlEditor({vm, getScratch, registry, readReference, document: doc, fetch: fetchOption, language: locale,
               projectTransfer},
               {element, close});
             const reveal = editor.revealPreview;

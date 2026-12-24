@@ -43,6 +43,13 @@ export interface DocumentPanelRequest {
   filename: string;
   mount(element: HTMLElement, close: () => void): Disposable & {requestClose(): void};
 }
+export interface ExternalEditorPort {
+  config(): Promise<CompanionConfig>;
+  open(input: {source: string; sourceName?: string; schema?: unknown; format?: string}): Promise<ExternalSession>;
+  reopen(id: string): Promise<unknown>;
+  read(id: string): Promise<{source: string; revision: number}>;
+  close(id: string): Promise<unknown>;
+}
 export interface DocumentEditorOptions {
   vm: HostObject;
   document?: Document;
@@ -50,6 +57,8 @@ export interface DocumentEditorOptions {
   registry?: DocumentRegistry;
   readReference?: (block: HostObject, target?: HostObject) => DocumentReference;
   fetch?: typeof fetch;
+  /** Opens working copies through the host application instead of the loopback companion. */
+  externalEditor?: ExternalEditorPort | null;
   language?: string;
   injectStyles?: boolean;
   openPanel?: (request: DocumentPanelRequest) => boolean;

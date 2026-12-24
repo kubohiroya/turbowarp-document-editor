@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-plus-editor-document-editor",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "description": "Reusable document-source dialog, block previews and external editing for TurboWarp GUI hosts.",
   "type": "module",
   "license": "MPL-2.0",
@@ -51,6 +51,10 @@
     "./host": {
       "types": "./dist/node/host.d.ts",
       "default": "./dist/node/host.js"
+    },
+    "./sessions": {
+      "types": "./dist/node/sessions.d.ts",
+      "default": "./dist/node/sessions.js"
     },
     "./schema": {
       "types": "./dist/node/schema.d.ts",
