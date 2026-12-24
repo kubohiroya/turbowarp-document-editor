@@ -113,4 +113,4 @@ MPL-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE), and the [source provenance re
 
 An automatically playing story can move its sprites while its source stays open for editing. Saving checks that the original source is unchanged, then applies the draft to the current project. Concurrent edits to the source itself are rejected and the draft is retained.
 
-Validation covers type checking, 35 unit tests, 47 browser tests, and 13 checks in the real keyword-search tutorial, including editing, saving and reopening its source. To roll back, restore the host's 0.4.0 dependency and lockfile. See the [tutorial DSL migration](https://github.com/kubohiroya/turbowarp-plus-guides-intro/issues/5).
+Validation covers type checking, 35 unit tests, 47 browser tests, and 13 checks in the real keyword-search tutorial, including editing, saving and reopening its source. To roll back, restore the host's 0.4.0 dependency and lockfile. See the [tutorial DSL migration](https://github.com/kubohiroya/turbowarp-plus-guides-editor/issues/5).
