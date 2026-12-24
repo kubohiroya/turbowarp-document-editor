@@ -70,6 +70,11 @@ An HTTPS source is fetched for preview. Save reuses the validated fetched candid
 
 ## External editing
 
+There are two ways to open a document in VSCode.
+
+- In a browser, start the companion below and open the Editor from the URL it prints. A published site has no companion, so the button stays disabled there.
+- A desktop application passes `externalEditor` to `mountDocumentEditor` (`config()`, `open(input)`, `reopen(id)`, `read(id)`, `close(id)`). `createDocumentEditorSessions({dataDirectory, launchEditor})` from `@kubohiroya/turbowarp-plus-editor-document-editor/sessions` implements these for its main process; no local server is started. Leave `externalEditor` out to roll back.
+
 ```sh
 npx @kubohiroya/turbowarp-plus-editor-document-editor --site-dir /absolute/path/to/built-gui [--data-dir DIR] [--port PORT]
 ```

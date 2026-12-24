@@ -61,6 +61,11 @@ HTTPS文書はプレビュー時に取得し、保存時は検証した候補を
 
 ## 外部エディタ連携
 
+文書を VSCode で開く方法は 2 つあります。
+
+- ブラウザでは、下のコマンドで連携ホストを起動し、表示された URL から Editor を開きます。公開サイトには連携ホストがないため、ボタンは無効のままです。
+- デスクトップアプリは、`mountDocumentEditor` に `externalEditor`（`config()`・`open(input)`・`reopen(id)`・`read(id)`・`close(id)`）を渡します。メインプロセス側の処理は `@kubohiroya/turbowarp-plus-editor-document-editor/sessions` の `createDocumentEditorSessions({dataDirectory, launchEditor})` が提供します。ローカルのサーバーは起動しません。切り戻す場合は `externalEditor` を渡さないようにします。
+
 ```sh
 npx @kubohiroya/turbowarp-plus-editor-document-editor --site-dir /absolute/path/to/built-gui [--data-dir DIR] [--port PORT]
 ```

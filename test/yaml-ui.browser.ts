@@ -14,6 +14,7 @@ import path from "node:path";
 import http from "node:http";
 import { chromium } from "@playwright/test";
 import { build } from "esbuild";
+import { createDocumentEditorSessions } from "../node/sessions.ts";
 
 let browser: Browser, server: Server, directory: string, base: string;
 const requests = [];
@@ -36,7 +37,7 @@ state.unregisterNotes=registry.register({id:'notes',hatOpcodes:['notes_embeddedY
 registry.register({id:'preferences',hatOpcodes:['preferences_embeddedYaml'],list:()=>[{documentId:'one',filename:'settings.yml',format:'json'}],open:id=>openDocument('preferences',id)});
 let nextId=0;
 const fetcher=async(route,options)=>{state.calls.push({route,method:options.method||'GET',headers:options.headers,...(options.body?{body:JSON.parse(options.body)}:{})});const json=value=>new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}});if(route.endsWith('/config')&&window.withoutCompanion)throw Error('No companion');if(route.endsWith('/config'))return json({available:true,token:'fixture-token',maxSourceBytes:4194304});if(options.method==='POST'&&state.launchFailure)return new Response(JSON.stringify({error:'VSCode could not be started. Your working YAML file was retained.',code:'EDITOR_LAUNCH_FAILED'}),{status:503,headers:{'Content-Type':'application/json'}});if(options.method==='POST'&&!route.endsWith('/sessions')){const id=route.split('/').at(-1);if(state.failReopen)throw Error('VSCode launch failed');return json({id,opened:true})}if(options.method==='POST'){const id='session-'+(++nextId);state.sessions[id]={source:JSON.parse(options.body).source,closed:false};if(state.delayPost)return new Promise(resolve=>state.resolvePost=()=>resolve(json({id,revision:1,opened:true})));return json({id,revision:1,opened:true})}const id=route.split('/').at(-1);if(options.method==='DELETE'){state.sessions[id].closed=true;return json({closed:true})}if(state.delayed)return new Promise(resolve=>state.resolveSaved=()=>resolve(json({id,revision:2,source:state.sessions[id].source})));return json({id,revision:2,source:state.sessions[id].source})};
-window.ui=mountYamlEditor({registry,vm,fetch:fetcher,download:async(blob,name)=>{state.download={source:await blob.text(),name}}});state.setRemote=source=>{state.sessions[window.ui.getState().session.id].source=source};state.setReference=(id,reference)=>{references[id]=reference;window.ui.refresh()};window.replaceProject=()=>{state.generation++;emit(listeners,'RUNTIME_DISPOSED');emit(listeners,'PROJECT_LOADED');emit(vmListeners,'PROJECT_LOADED')};state.mountDocked=async()=>{window.ui.dispose();const element=document.createElement('section');document.body.append(element);window.ui=mountYamlEditor({registry,vm,fetch:fetcher},{element,close(){element.remove()}});await window.ui.ready;await window.ui.open({providerId:'notes',documentId:'one'});};await window.ui.ready;window.fixtureReady=true;
+window.ui=mountYamlEditor({registry,vm,fetch:fetcher,download:async(blob,name)=>{state.download={source:await blob.text(),name}}});state.setRemote=source=>{state.sessions[window.ui.getState().session.id].source=source};state.setReference=(id,reference)=>{references[id]=reference;window.ui.refresh()};window.replaceProject=()=>{state.generation++;emit(listeners,'RUNTIME_DISPOSED');emit(listeners,'PROJECT_LOADED');emit(vmListeners,'PROJECT_LOADED')};state.mountDocked=async()=>{window.ui.dispose();const element=document.createElement('section');document.body.append(element);window.ui=mountYamlEditor({registry,vm,fetch:fetcher},{element,close(){element.remove()}});await window.ui.ready;await window.ui.open({providerId:'notes',documentId:'one'});};state.mountExternalEditor=async externalEditor=>{window.ui.dispose();window.ui=mountYamlEditor({registry,vm,externalEditor});await window.ui.ready;};await window.ui.ready;window.fixtureReady=true;
 </script></body></html>`;
 
 before(async () => {
@@ -1446,6 +1447,43 @@ test("a disabled external editor button says why", async () => {
     return a.height > 0 && a.top >= b.bottom && a.left >= b.left - 1;
   }), true);
   await alone.close();
+});
+
+test("a desktop host edits through its own external editor port without a loopback companion", async (t) => {
+  const page = await browser.newPage();
+  await readyPage(page);
+  const storage = await fs.mkdtemp(path.join(os.tmpdir(), "twpe-port-"));
+  const launches: string[] = [];
+  const sessions = await createDocumentEditorSessions({
+    dataDirectory: storage, launchEditor: async (file: string) => { launches.push(file); },
+  });
+  t.after(async () => {
+    sessions.dispose();
+    await fs.rm(storage, { recursive: true, force: true });
+    if (sessions.profile.separated) await fs.rm(sessions.profile.directory, { recursive: true, force: true });
+    await page.close();
+  });
+  await page.exposeFunction("portOpen", sessions.open);
+  await page.exposeFunction("portRead", sessions.read);
+  await page.exposeFunction("portClose", sessions.close);
+  await page.exposeFunction("portReopen", sessions.reopen);
+  const asked: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("__twpe_yaml")) asked.push(request.url()); });
+  await page.evaluate(async (config) => {
+    const host = window as unknown as HostObject;
+    await window.fixture.mountExternalEditor({
+      config: async () => config, open: host.portOpen, read: host.portRead, close: host.portClose, reopen: host.portReopen,
+    });
+    await window.ui.open({ providerId: "notes", documentId: "one" });
+  }, { ...sessions.config });
+  await page.locator(".twpe-yaml-external-edit").click();
+  await page.waitForFunction(() => window.ui.getState().session);
+  assert.equal(launches.length, 1);
+  await fs.writeFile(launches[0], "theme: dark\n");
+  await footerSave(page).click();
+  await closed(page);
+  assert.equal(await page.evaluate(() => window.fixture.docs["notes:one"]), "theme: dark\n");
+  assert.deepEqual(asked, []);
 });
 
 test("a cancelled older preparation cannot reset the conversion guard of a newer Save", async () => {
